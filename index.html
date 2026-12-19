@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poker odds simulator</title>
-<meta name="description" content="Interactive Texas Hold'em odds simulator: pick your cards, players and board to see your chance of winning at each street, which next cards help, and whether a call pays.">
+<meta name="description" content="Interactive Texas Hold'em odds simulator: pick your cards, players and board to see your chance of winning at each street, the cards you need, and whether a call pays.">
 <meta property="og:title" content="Poker odds simulator">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230c5a3d%22/%3E%3Ctext x=%2250%22 y=%2272%22 font-size=%2266%22 text-anchor=%22middle%22 fill=%22%23ffffff%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,6 +67,11 @@ input[type=range]{width:100%;accent-color:var(--chip);min-height:32px}
 .verdict strong{display:inline-block;padding:2px 10px;border-radius:999px;margin-right:6px;background:var(--chip);color:#1a1a1a}
 .verdict strong.f{background:#ffffff33;color:#fff}
 .note{font-size:13px;color:#ffffffaa;margin-top:10px}
+.two2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.strip{position:relative;height:12px;background:#ffffff1f;border-radius:6px;margin:14px 0 6px}
+.strip b{position:absolute;top:0;bottom:0;background:#ffffff66;border-radius:6px}
+.strip i{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--chip);border-radius:2px}
+#band p{margin:4px 0 0;font-size:15px;color:#ffffffdd}
 </style>
 <header class="felt">
  <div class="wrap">
@@ -87,6 +92,7 @@ input[type=range]{width:100%;accent-color:var(--chip);min-height:32px}
    <div class="read" aria-live="polite">
     <div class="big" id="eq">·</div>
     <small id="eqSub">Pick two cards to start</small>
+    <div id="band"></div>
     <div class="wsl" id="wsl"></div>
     <div class="keys" id="keys"></div>
     <p id="fair"></p>
@@ -94,7 +100,9 @@ input[type=range]{width:100%;accent-color:var(--chip);min-height:32px}
     <div class="ctl">
      <label>Players at the table<div class="step"><button id="pm" aria-label="Fewer players">−</button><output id="pn">6</output><button id="pp" aria-label="More players">+</button></div></label>
      <label>Your seat<select id="seat"></select></label>
-     <label class="full"><span>Opponents stay in with: <b id="rngT">any two cards</b></span><input type="range" id="rng" min="5" max="100" step="5" value="100"></label>
+     <label class="full">How opponents play<select id="mode"><option value="unknown">Unknown: a random style each game</option><option value="fixed">Everyone plays the same range</option><option value="any">Any two cards</option></select></label>
+     <label class="full" id="fixBox"><span>They stay in with: <b id="rngT"></b></span><input type="range" id="rng" min="5" max="100" step="5" value="30"></label>
+     <div class="full two2" id="unkBox"><label><span>Tightest: <b id="loT"></b></span><input type="range" id="lo" min="5" max="100" step="5" value="10"></label><label><span>Loosest: <b id="hiT"></b></span><input type="range" id="hi" min="5" max="100" step="5" value="100"></label></div>
     </div>
     <div class="verdict" id="guide"></div>
    </div>
@@ -106,12 +114,13 @@ input[type=range]{width:100%;accent-color:var(--chip);min-height:32px}
 section{padding:44px 0 8px}
 section .sub{color:var(--mute);max-width:70ch;margin:10px 0 20px}
 .rows{display:grid;gap:10px}
-.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em 5.6em;gap:12px;align-items:center}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em 7em;gap:12px;align-items:center}
 .row .lab{font-weight:700}
 .row .lab small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .track{position:relative;height:26px;background:var(--soft);border-radius:4px}
 .track b{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:0 4px 4px 0}
 .track i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.track s{position:absolute;top:7px;bottom:7px;border-inline:2px solid var(--ink);background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat;opacity:.7}
 .row .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
 .row .d{font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute)}
 .row.cur .lab{color:var(--blue)}
@@ -119,6 +128,7 @@ section .sub{color:var(--mute);max-width:70ch;margin:10px 0 20px}
 @media(max-width:560px){.row{grid-template-columns:5.8em minmax(0,1fr) 3.8em;}.row .d{grid-column:2/-1;margin-top:-6px}}
 .keyline{font-size:13px;color:var(--mute);margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .keyline i{display:inline-block;width:2px;height:14px;background:var(--ink);vertical-align:-2px;margin-right:6px}
+.keyline s.wh{display:inline-block;width:26px;height:10px;border-inline:2px solid var(--ink);background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat;margin-right:6px;vertical-align:-1px}
 .mini{display:inline-flex;gap:2px;margin-left:4px}
 .mini span{font-size:13px;font-weight:700;padding:0 3px;border-radius:3px;background:var(--soft)}
 .mini span.r{color:var(--suitr)}
@@ -130,7 +140,7 @@ section .sub{color:var(--mute);max-width:70ch;margin:10px 0 20px}
   <h2 id="hStreet">How your odds move, street by street</h2>
   <p class="sub">Your equity at each point in the hand, using only the cards known at that moment. The black tick is your fair share: one divided by the number of players. Above the tick you are ahead of an average hand at this table.</p>
   <div class="rows" id="streets"></div>
-  <div class="keyline"><span><i></i>Fair share</span><span id="iters"></span></div>
+  <div class="keyline"><span><i></i>Fair share</span><span><s class="wh"></s>Range from tightest to loosest opponents</span><span id="iters"></span></div>
  </div>
 </section>
 
@@ -146,11 +156,25 @@ section .sub{color:var(--mute);max-width:70ch;margin:10px 0 20px}
 .stats div{font-size:14px;color:var(--mute)}
 .stats strong{display:block;font-size:34px;font-weight:800;font-stretch:112%;color:var(--ink);line-height:1.1}
 .empty{padding:24px;border:1px dashed var(--line);border-radius:12px;color:var(--mute)}
+.outs{display:grid;gap:10px;margin:0 0 22px}
+.out{display:grid;grid-template-columns:11em minmax(0,1fr) 9em;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--soft)}
+.out b{font-weight:800}
+.out .cs{display:flex;flex-wrap:wrap;gap:4px}
+.out .cs span{font-weight:700;font-size:15px;padding:3px 7px;border-radius:5px;background:var(--bg);border:1px solid var(--line)}
+.out .cs span.r{color:var(--suitr)}
+.out .cs span.p{opacity:.55}
+.out .w{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.out .w strong{display:block;color:var(--ink);font-size:18px}
+@media(max-width:640px){.out{grid-template-columns:minmax(0,1fr)}.out .w{text-align:left}}
+.ranks{display:grid;grid-template-columns:repeat(13,minmax(44px,1fr));gap:4px;min-width:600px}
+.ranks div{border-radius:8px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ranks div small{font-size:13px;font-weight:600}
 </style>
 <section>
  <div class="wrap">
-  <h2 id="hNext">What the next card does</h2>
-  <p class="sub">After the flop or turn, every card still in the deck could come next. Each square shows your equity if that card lands. Blue cards help you, red cards hurt you. Strong helpers are your outs.</p>
+  <h2 id="hNext">Cards you need</h2>
+  <p class="sub" id="nextSub"></p>
+  <div id="need"></div>
   <div id="next"></div>
  </div>
 </section>
@@ -163,11 +187,19 @@ section .sub{color:var(--mute);max-width:70ch;margin:10px 0 20px}
    <div class="rows" id="players"></div>
   </div>
   <div>
-   <h2>Where you end up by the river</h2>
-   <p class="sub">The chance that your best five cards, once all five board cards are out, make each kind of hand.</p>
-   <div class="rows" id="cats"></div>
+   <h2 id="hTight">How tight are they?</h2>
+   <p class="sub">Your equity if every opponent only stays in with the top share of hands shown. Tight players hold stronger cards, so the same hand is worth less against them.</p>
+   <div class="rows" id="tight"></div>
   </div>
  </div>
+</section>
+
+<section>
+ <div class="wrap"><div style="max-width:760px">
+  <h2>Where you end up by the river</h2>
+  <p class="sub">The chance that your best five cards, once all five board cards are out, make each kind of hand.</p>
+  <div class="rows" id="cats"></div>
+ </div></div>
 </section>
 
 <style>
@@ -277,33 +309,51 @@ const PK = (() => {
   }
 
   // Monte Carlo. hole: [a,b]; board: known board cards (0..5); opp: opponents;
-  // inRange: optional Uint8Array(169) of allowed opponent classes (null = any two cards)
-  function sim(hole, board, opp, iters, inRange) {
+  // model: null (any two cards) or an array of Uint8Array(169) masks. Each opponent in each
+  // simulated game gets one mask picked at random from the array, so a mixed array means
+  // every game has opponents of random tightness.
+  // flopRank: optional rank (0..12); with an empty board, only flops holding that rank count.
+  function sim(hole, board, opp, iters, model, flopRank) {
+    const fr = flopRank == null || board.length ? -1 : flopRank;
     const dead = new Uint8Array(52);
     hole.forEach(c => dead[c] = 1); board.forEach(c => dead[c] = 1);
     const deck = [];
     for (let c = 0; c < 52; c++) if (!dead[c]) deck.push(c);
-    const L = deck.length, used = new Int32Array(L);
-    const h = new Int32Array(7), o = new Int32Array(7);
+    const L = deck.length, used = new Int32Array(52);
+    // each mask becomes a flat list of allowed (a,b) card pairs that avoid the known cards
+    const lists = model ? model.map(m => {
+      const l = [];
+      for (let a = 0; a < 52; a++) if (!dead[a]) for (let b = a + 1; b < 52; b++) if (!dead[b] && m[cls(a, b)]) l.push(a, b);
+      return l;
+    }) : null;
+    const h = new Int32Array(7), o = new Int32Array(7), bc = new Int32Array(5);
     const k = board.length;
     for (let i = 0; i < k; i++) { h[2 + i] = board[i]; o[2 + i] = board[i]; }
     h[0] = hole[0]; h[1] = hole[1];
     const oc = new Int32Array(opp * 2);
     let win = 0, tie = 0, share = 0;
     const cats = new Float64Array(9);
-    const pick = stamp => { let j; do j = (Math.random() * L) | 0; while (used[j] === stamp); used[j] = stamp; return j; };
+    const draw = st => { let c; do c = deck[(Math.random() * L) | 0]; while (used[c] === st); used[c] = st; return c; };
     for (let it = 1; it <= iters; it++) {
-      // opponents first (range filter applies to their hole cards only), then the board
+      // opponents first (ranges apply to their hole cards only), then the board
       for (let p = 0; p < opp; p++) {
-        let a, b, tries = 0;
-        for (;;) {
-          a = pick(it); b = pick(it);
-          if (!inRange || inRange[cls(deck[a], deck[b])] || ++tries > 60) break;
-          used[a] = 0; used[b] = 0;
+        const l = lists ? lists[(Math.random() * lists.length) | 0] : null;
+        let a = -1, b = -1;
+        if (l && l.length) {
+          const n = l.length >> 1;
+          for (let t = 0; t < 400; t++) {
+            const j = ((Math.random() * n) | 0) * 2, x = l[j], y = l[j + 1];
+            if (used[x] !== it && used[y] !== it) { a = x; b = y; break; }
+          }
         }
-        oc[2 * p] = deck[a]; oc[2 * p + 1] = deck[b];
+        if (a < 0) { a = draw(it); b = draw(it); } else { used[a] = it; used[b] = it; }
+        oc[2 * p] = a; oc[2 * p + 1] = b;
       }
-      for (let i = k; i < 5; i++) { const c = deck[pick(it)]; h[2 + i] = c; o[2 + i] = c; }
+      for (let tries = 0; ; tries++) {
+        for (let i = k; i < 5; i++) { const c = draw(it); bc[i] = c; h[2 + i] = c; o[2 + i] = c; }
+        if (fr < 0 || tries > 200 || (h[2] >> 2) === fr || (h[3] >> 2) === fr || (h[4] >> 2) === fr) break;
+        for (let i = k; i < 5; i++) used[bc[i]] = 0;
+      }
       const hv = ev(h, 7);
       cats[cat(hv)]++;
       let best = -1, nb = 0;
@@ -332,10 +382,12 @@ const $ = id => document.getElementById(id);
 const red = c => (c & 3) === 1 || (c & 3) === 2;
 const lab = c => RN[c >> 2] + SU[c & 3];
 const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
+const pp = x => Math.round(100 * x);
 const SLOTN = ['Your hand','Your hand','Flop','Flop','Flop','Turn','River'];
+const OUT = 0.10; // a card "you need" lifts your equity by at least 10 points
 
-let S = { slots: [null,null,null,null,null,null,null], act: 0, players: 6, seat: 'Button', rng: 100, pot: 120, call: 40 };
-let res = { main: null, streets: [], players: [], next: null };
+let S = { slots: [null,null,null,null,null,null,null], act: 0, players: 6, seat: 'Button', mode: 'unknown', rng: 30, lo: 10, hi: 100, pot: 120, call: 40 };
+let res = {};
 let job = 0;
 
 /* ranking of the 169 classes: equity vs two random hands */
@@ -344,6 +396,45 @@ const order = [...Array(169).keys()].sort((a, b) => PRE[2][b] - PRE[2][a]);
 const topPct = new Float64Array(169);
 { let cum = 0; for (const i of order) { cum += combos(i); topPct[i] = cum / 1326 * 100; } }
 const handName = i => { const r = Math.floor(i / 13), c = i % 13; return r === c ? R[r] + R[r] : r > c ? R[r] + R[c] + 's' : R[c] + R[r] + 'o'; };
+
+/* opponent models */
+const ALL = new Uint8Array(169).fill(1), MC = {};
+function maskFor(p) {
+  if (p >= 100) return ALL;
+  if (MC[p]) return MC[p];
+  const m = new Uint8Array(169);
+  for (const i of order) if (topPct[i] - combos(i) / 13.26 < p) m[i] = 1;
+  return MC[p] = m;
+}
+const lohi = () => [Math.min(S.lo, S.hi), Math.max(S.lo, S.hi)];
+function model() {
+  if (S.mode === 'any') return null;
+  if (S.mode === 'fixed') return S.rng >= 100 ? null : [maskFor(S.rng)];
+  const [lo, hi] = lohi(), a = [];
+  for (let p = lo; p <= hi; p += 5) a.push(maskFor(p));
+  return a;
+}
+function bounds() {
+  if (S.mode !== 'unknown') return null;
+  const [lo, hi] = lohi();
+  return lo === hi ? null : [[maskFor(lo)], [maskFor(hi)]];
+}
+const styleText = p => p >= 100 ? 'any two cards' : `top ${p}% of hands`;
+function oppText() {
+  if (S.mode === 'any') return 'opponents holding any two cards';
+  if (S.mode === 'fixed') return `opponents who play the ${styleText(S.rng)}`;
+  const [lo, hi] = lohi();
+  return `opponents of unknown style, each between the ${styleText(lo)} and ${styleText(hi)}`;
+}
+// one equity estimate with its tight and loose ends when the style is unknown
+function est(h, b, opp, n, nb) {
+  const r = PK.sim(h, b, opp, n, model()), bd = bounds();
+  if (bd) {
+    const t = PK.sim(h, b, opp, nb, bd[0]).eq, l = PK.sim(h, b, opp, nb, bd[1]).eq;
+    r.tight = t; r.loose = l; r.lo = Math.min(t, l, r.eq); r.hi = Math.max(t, l, r.eq);
+  }
+  return r;
+}
 
 /* seats and common opening ranges by players left to act */
 const OPEN = { 1: 40, 2: 43, 3: 27, 4: 20, 5: 16, 6: 13, 7: 12, 8: 10, 9: 9 };
@@ -361,13 +452,6 @@ const seatInfo = () => seats(S.players).find(s => s[0] === S.seat) || seats(S.pl
 
 const hole = () => S.slots.slice(0, 2).every(c => c !== null) ? S.slots.slice(0, 2) : null;
 const board = () => S.slots.slice(2).filter(c => c !== null);
-function rangeMask() {
-  if (S.rng >= 100) return null;
-  const m = new Uint8Array(169);
-  let any = false;
-  for (const i of order) if (topPct[i] - combos(i) / 13.26 < S.rng) { m[i] = 1; any = true; }
-  return any ? m : null;
-}
 
 /* ---------- rendering: table ---------- */
 function cardHTML(c, i) {
@@ -385,10 +469,18 @@ function drawTable() {
   $('pn').textContent = S.players;
   const ss = seats(S.players);
   if (!ss.some(s => s[0] === S.seat)) S.seat = ss.find(s => s[0] === 'Button')[0];
-  $('seat').innerHTML = ss.map(([n, b]) => `<option${n === S.seat ? ' selected' : ''}>${n}</option>`).join('');
-  $('rng').value = S.rng;
-  $('rngT').textContent = S.rng >= 100 ? 'any two cards' : `only the top ${S.rng}% of hands`;
+  $('seat').innerHTML = ss.map(([n]) => `<option${n === S.seat ? ' selected' : ''}>${n}</option>`).join('');
+  drawCtl();
   $('pot').value = S.pot; $('call').value = S.call;
+}
+function drawCtl() {
+  $('mode').value = S.mode;
+  $('fixBox').style.display = S.mode === 'fixed' ? '' : 'none';
+  $('unkBox').style.display = S.mode === 'unknown' ? '' : 'none';
+  $('rng').value = S.rng; $('lo').value = S.lo; $('hi').value = S.hi;
+  $('rngT').textContent = styleText(S.rng);
+  $('loT').textContent = styleText(S.lo);
+  $('hiT').textContent = styleText(S.hi);
 }
 function nextEmpty(from) { for (let k = 0; k < 7; k++) { const i = (from + k) % 7; if (S.slots[i] === null) return i; } return -1; }
 
@@ -396,10 +488,15 @@ function drawRead() {
   const m = res.main, h = hole(), n = S.players, fair = 1 / n;
   if (!h) {
     $('eq').textContent = '·'; $('eqSub').textContent = 'Pick your two cards to start';
-    $('wsl').innerHTML = ''; $('keys').innerHTML = ''; $('fair').textContent = ''; $('made').textContent = '';
+    ['band', 'wsl', 'keys', 'fair', 'made'].forEach(i => $(i).innerHTML = '');
   } else if (m) {
     $('eq').textContent = pct(m.eq);
-    $('eqSub').textContent = `chance to win the pot against ${n - 1} opponent${n > 2 ? 's' : ''} (ties count as a share)`;
+    $('eqSub').textContent = `${m.lo != null ? 'likely ' : ''}chance to win the pot against ${n - 1} ${oppText()} (ties count as a share)`;
+    if (m.lo != null) {
+      const [lo, hi] = lohi();
+      $('band').innerHTML = `<div class="strip" data-tip="Tightest ${pct(m.tight)}, likely ${pct(m.eq)}, loosest ${pct(m.loose)}"><b style="left:${m.lo * 100}%;width:${(m.hi - m.lo) * 100}%"></b><i style="left:${m.eq * 100}%"></i></div>
+        <p>Range <b>${pp(m.lo)}% to ${pp(m.hi)}%</b>. ${pct(m.tight, 0)} if everyone plays the ${styleText(lo)}, ${pct(m.loose, 0)} if everyone plays ${styleText(hi)}.</p>`;
+    } else $('band').innerHTML = '';
     $('wsl').innerHTML = `<b style="width:${m.win * 100}%;background:var(--chip)"></b><b style="width:${m.tie * 100}%;background:#ffffffaa"></b><b style="width:${m.lose * 100}%;background:#ffffff33"></b>`;
     $('keys').innerHTML = `<span style="--c:var(--chip)">Win ${pct(m.win)}</span><span style="--c:#ffffffaa">Split ${pct(m.tie)}</span><span style="--c:#ffffff33">Lose ${pct(m.lose)}</span>`;
     const x = m.eq / fair;
@@ -431,28 +528,46 @@ function drawGuide() {
 
 /* ---------- rendering: sections ---------- */
 const tick = f => `<i style="left:calc(${f * 100}% - 1px)"></i>`;
+const whisk = r => r && r.lo != null ? `<s style="left:${r.lo * 100}%;width:${(r.hi - r.lo) * 100}%"></s>` : '';
+const rangeTxt = r => r && r.lo != null ? `${pp(r.lo)} to ${pp(r.hi)}%` : '';
 const mini = cs => `<span class="mini">${cs.map(c => `<span class="${red(c) ? 'r' : ''}">${lab(c)}</span>`).join('')}</span>`;
 function drawStreets() {
-  const b = S.slots.slice(2), fair = 1 / S.players;
-  const st = [['Preflop', 0, []], ['Flop', 3, b.slice(0, 3)], ['Turn', 4, b.slice(3, 4)], ['River', 5, b.slice(4, 5)]];
+  const b = S.slots.slice(2), fair = 1 / S.players, st = res.streets || [];
+  const rows = [['Preflop', []], ['Flop', b.slice(0, 3)], ['Turn', b.slice(3, 4)], ['River', b.slice(4, 5)]];
   let prev = null;
-  $('streets').innerHTML = st.map(([t, k, cs], j) => {
-    const r = res.streets[j];
+  $('streets').innerHTML = rows.map(([t, cs], j) => {
+    const r = st[j];
     if (!hole() || !r) { prev = null; return `<div class="row na"><div class="lab">${t}<small>${hole() ? 'deal to see' : 'pick cards'}</small></div><div class="track">${tick(fair)}</div><div class="v">·</div><div class="d"></div></div>`; }
     const d = prev === null ? '' : (r.eq - prev >= 0 ? '+' : '−') + Math.abs(100 * (r.eq - prev)).toFixed(1) + ' pts';
     prev = r.eq;
-    return `<div class="row" data-tip="${t}: win ${pct(r.win)}, split ${pct(r.tie)}, lose ${pct(r.lose)}"><div class="lab">${t}${cs.length && cs.every(c => c !== null) ? mini(cs) : ''}</div><div class="track"><b style="width:${r.eq * 100}%"></b>${tick(fair)}</div><div class="v">${pct(r.eq)}</div><div class="d">${d}</div></div>`;
+    return `<div class="row" data-tip="${t}: likely ${pct(r.eq)}${r.lo != null ? `, range ${rangeTxt(r)}` : ''}. Win ${pct(r.win)}, split ${pct(r.tie)}"><div class="lab">${t}${cs.length && cs.every(c => c !== null) ? mini(cs) : ''}<small>${d}</small></div><div class="track"><b style="width:${r.eq * 100}%"></b>${whisk(r)}${tick(fair)}</div><div class="v">${pct(r.eq)}</div><div class="d">${rangeTxt(r)}</div></div>`;
   }).join('');
   const k = board().length;
   $('hStreet').textContent = !hole() ? 'How your odds move, street by street' : k === 0 ? 'Your odds before the flop' : `Your odds after the ${k >= 5 ? 'river' : k === 4 ? 'turn' : 'flop'}`;
 }
-function drawPlayers() {
-  const h = hole();
-  $('players').innerHTML = [...Array(9)].map((_, j) => {
-    const n = j + 2, r = res.players[j], f = 1 / n, cur = n === S.players ? ' cur' : '';
-    if (!h || !r) return `<div class="row na${cur}"><div class="lab">${n} players</div><div class="track">${tick(f)}</div><div class="v">·</div><div class="d"></div></div>`;
-    return `<div class="row${cur}" data-tip="${n} players: equity ${pct(r.eq)}, fair share ${pct(f)}"><div class="lab">${n} players</div><div class="track"><b style="width:${r.eq * 100}%"></b>${tick(f)}</div><div class="v">${pct(r.eq)}</div><div class="d">${(r.eq / f).toFixed(2)}× fair</div></div>`;
+function barRows(el, items, f) {
+  el.innerHTML = items.map(([name, r, tipx, cur]) => {
+    if (!hole() || !r) return `<div class="row na${cur ? ' cur' : ''}"><div class="lab">${name}</div><div class="track">${f != null ? tick(f) : ''}</div><div class="v">·</div><div class="d"></div></div>`;
+    return `<div class="row${cur ? ' cur' : ''}" data-tip="${tipx}"><div class="lab">${name}</div><div class="track"><b style="width:${r.eq * 100}%"></b>${whisk(r)}${tick(r.f ?? f)}</div><div class="v">${pct(r.eq)}</div><div class="d">${r.note || rangeTxt(r)}</div></div>`;
   }).join('');
+}
+function drawPlayers() {
+  const pl = res.players || [];
+  $('players').innerHTML = '';
+  barRows($('players'), [...Array(9)].map((_, j) => {
+    const n = j + 2, r = pl[j];
+    if (r) { r.f = 1 / n; r.note = r.lo != null ? rangeTxt(r) : (r.eq * n).toFixed(2) + '× fair'; }
+    return [`${n} players`, r, r ? `${n} players: likely ${pct(r.eq)}${r.lo != null ? `, range ${rangeTxt(r)}` : ''}, fair share ${pct(1 / n)}` : '', n === S.players];
+  }));
+}
+const TL = [5, 10, 15, 20, 30, 40, 50, 75, 100];
+function drawTight() {
+  const tg = res.tight || [], [lo, hi] = lohi();
+  const inMode = p => S.mode === 'unknown' ? p >= lo && p <= hi : S.mode === 'fixed' ? p === S.rng : p === 100;
+  barRows($('tight'), TL.map((p, j) => {
+    const r = tg[j]; if (r) r.note = p >= 100 ? 'any hand' : `top ${p}%`;
+    return [p >= 100 ? 'Any two' : `Top ${p}%`, r, r ? `Every opponent plays the ${styleText(p)}: ${pct(r.eq)}` : '', inMode(p)];
+  }), 1 / S.players);
 }
 function drawCats() {
   const m = res.main;
@@ -462,40 +577,114 @@ function drawCats() {
   }).join('');
 }
 function mix(a, b, t) { const p = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; }
-const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
-function drawNext() {
-  const el = $('next'), k = board().length, h = hole();
-  if (!h || k < 3 || k > 4) {
-    $('hNext').textContent = 'What the next card does';
-    el.innerHTML = `<div class="empty">${!h ? 'Pick your two cards first.' : k === 5 ? 'All five board cards are out, so no more cards are coming. Your equity is final for these cards.' : 'Deal the flop (three board cards) to see how each possible turn card would change your odds.'}</div>`;
-    return;
-  }
-  const n = res.next, base = res.main ? res.main.eq : 0;
+const dark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+function divColor(d) {
   const z = dark() ? '#3a3c3b' : '#dcdcdc', bl = dark() ? '#338ced' : '#1b64be', rd = dark() ? '#eb6263' : '#d8302f';
+  const t = Math.min(1, Math.abs(d) / .3);
+  return [mix(z, d >= 0 ? bl : rd, t), t > .45 ? '#fff' : 'inherit'];
+}
+const chip = (c, cls = '') => `<span class="${red(c) ? 'r' : ''} ${cls}">${lab(c)}</span>`;
+
+/* the "cards you need" panel changes with each reveal */
+function drawNeed() {
+  const need = $('need'), nx = $('next'), sub = $('nextSub'), h = hole(), b = board(), k = b.length, m = res.main;
+  nx.innerHTML = '';
+  if (!h) { $('hNext').textContent = 'Cards you need'; sub.textContent = ''; need.innerHTML = '<div class="empty">Pick your two cards first.</div>'; return; }
+  if (k === 1 || k === 2) { $('hNext').textContent = 'Cards you need'; sub.textContent = ''; need.innerHTML = '<div class="empty">Finish the flop (three board cards) to see the cards you need next.</div>'; return; }
+  if (k === 0) return drawFlopNeed(h, m);
+  if (k === 5) return drawRiverNeed(h, b);
+  // flop or turn: every unseen card, grouped by what it makes for you
+  const next = res.next, base = m ? m.eq : 0, street = k === 3 ? 'turn' : 'river';
   const known = new Set(S.slots.filter(c => c !== null));
-  let help = 0, hurt = 0, cnt = 0, sum = 0, h2 = '';
+  sub.textContent = `Every card still unseen could be the ${street}. A card you need lifts your win chance by at least ${OUT * 100} points. The grid shows all of them: blue helps, red hurts.${k === 3 ? ' You also get the river after this, so a miss on the turn is not the end.' : ''}`;
+  if (!next) { $('hNext').textContent = `Cards you need on the ${street}`; need.innerHTML = '<p class="sub">Working out every card…</p>'; return; }
+  const unseen = [], groups = {};
+  let hurt = 0;
+  for (let c = 0; c < 52; c++) if (!known.has(c) && next[c] != null) {
+    const v = next[c], d = v - base; unseen.push(c);
+    if (d <= -OUT) hurt++;
+    if (d >= OUT) { const nm = madeName(h, b.concat([c])); (groups[nm] ||= []).push([c, v]); }
+  }
+  const outs = Object.values(groups).reduce((s, g) => s + g.length, 0), total = unseen.length;
+  $('hNext').textContent = outs ? `You need one of ${outs} cards on the ${street}` : `No single ${street} card lifts you much`;
+  const gl = Object.entries(groups).sort((a, b) => Math.max(...b[1].map(x => x[1])) - Math.max(...a[1].map(x => x[1])));
+  const top3 = unseen.slice().sort((a, b) => next[b] - next[a]).slice(0, 4);
+  need.innerHTML = `<div class="stats"><div><strong>${outs}</strong>cards you need</div><div><strong>${pct(outs / Math.max(1, total), 0)}</strong>chance the ${street} is one</div><div><strong>${hurt}</strong>cards cost you ${OUT * 100}+ points</div></div>` +
+    (gl.length ? `<div class="outs">${gl.map(([nm, cs]) => {
+      const vs = cs.map(x => x[1]), lo = Math.min(...vs), hi = Math.max(...vs);
+      return `<div class="out"><b>${nm[0].toUpperCase() + nm.slice(1)}</b><div class="cs">${cs.sort((a, b) => b[1] - a[1]).map(([c]) => chip(c)).join('')}</div><div class="w">you win about<strong>${pp(lo) === pp(hi) ? pp(lo) : pp(lo) + ' to ' + pp(hi)}%</strong></div></div>`;
+    }).join('')}</div>` : `<p class="sub">Your best ${street} cards are ${top3.map(lab).join(', ')}, but none adds ${OUT * 100} points. Your chances mostly ride on what you already hold.</p>`);
+  let g2 = '';
   for (const s of [3, 2, 0, 1]) for (let r = 12; r >= 0; r--) {
     const c = r * 4 + s;
-    if (known.has(c)) { h2 += `<div class="k">${lab(c)}</div>`; continue; }
-    const v = n && n[c];
-    if (v == null) { h2 += `<div style="background:var(--soft)">${lab(c)}</div>`; continue; }
-    const d = v - base; cnt++; sum += v; if (d >= .05) help++; if (d <= -.05) hurt++;
-    const t = Math.min(1, Math.abs(d) / .3), bg = mix(z, d >= 0 ? bl : rd, t), fg = t > .45 ? '#fff' : 'inherit';
-    h2 += `<div style="background:${bg};color:${fg}" data-tip="If ${lab(c)} comes: equity ${pct(v)} (${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)} pts)">${lab(c)}<small>${Math.round(v * 100)}%</small></div>`;
+    if (known.has(c)) { g2 += `<div class="k">${lab(c)}</div>`; continue; }
+    const v = next[c];
+    if (v == null) { g2 += `<div style="background:var(--soft)">${lab(c)}</div>`; continue; }
+    const d = v - base, [bg, fg] = divColor(d);
+    g2 += `<div style="background:${bg};color:${fg}" data-tip="If ${lab(c)} comes: ${pct(v)} (${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)} pts)">${lab(c)}<small>${pp(v)}%</small></div>`;
   }
-  const nx = k === 3 ? 'turn' : 'river';
-  $('hNext').textContent = n && cnt ? `${help} of ${cnt} possible ${nx} cards help you a lot` : 'What the next card does';
-  el.innerHTML = (n && cnt ? `<div class="stats"><div><strong>${help}</strong>cards add 5+ points</div><div><strong>${hurt}</strong>cards cost 5+ points</div><div><strong>${pct(help / cnt, 0)}</strong>chance the ${nx} is a big helper</div></div>` : '<p class="sub">Working out every card…</p>') +
-    `<div class="ncwrap"><div class="nc">${h2}</div></div><div class="scale"><span>Hurts</span><b></b><span>Helps</span><span style="margin-left:12px">Current equity ${pct(base)}</span></div>`;
+  nx.innerHTML = `<div class="ncwrap"><div class="nc">${g2}</div></div><div class="scale"><span>Hurts</span><b></b><span>Helps</span><span style="margin-left:12px">Your equity now ${pct(base)}</span></div>`;
+}
+function drawFlopNeed(h, m) {
+  const fl = res.flop, sub = $('nextSub'), need = $('need'), base = m ? m.eq : 0;
+  sub.textContent = 'Before the flop, the question is which ranks you want to see. Each tile is your equity when the flop holds at least one card of that rank.';
+  if (!fl) { $('hNext').textContent = 'What you want on the flop'; need.innerHTML = '<p class="sub">Working out every rank…</p>'; return; }
+  const good = [], tiles = [];
+  for (let r = 12; r >= 0; r--) {
+    const v = fl[r]; if (v == null) continue;
+    const d = v - base, [bg, fg] = divColor(d);
+    if (d >= OUT) good.push(r);
+    tiles.push(`<div style="background:${bg};color:${fg}" data-tip="A ${RN[r]} on the flop: ${pct(v)} (${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)} pts)">${RN[r]}<small>${pp(v)}%</small></div>`);
+  }
+  // chance at least one needed rank shows up on the flop
+  const dead = new Set(h), left = 50;
+  let avail = 0; for (const r of good) for (let s = 0; s < 4; s++) if (!dead.has(r * 4 + s)) avail++;
+  const miss = (left - avail) * (left - avail - 1) * (left - avail - 2) / (left * (left - 1) * (left - 2));
+  $('hNext').textContent = good.length ? `On the flop you want ${good.map(r => RN[r] === '10' ? '10' : RN[r]).join(', ')}` : 'No single flop rank changes much';
+  need.innerHTML = (good.length ? `<div class="stats"><div><strong>${good.length}</strong>ranks that add ${OUT * 100}+ points</div><div><strong>${pct(1 - miss, 0)}</strong>chance the flop shows one</div></div>` : '') +
+    `<div class="ncwrap"><div class="ranks">${tiles.join('')}</div></div><div class="scale"><span>Hurts</span><b></b><span>Helps</span><span style="margin-left:12px">Your equity now ${pct(base)}</span></div>`;
+}
+function drawRiverNeed(h, b) {
+  const rv = res.river, sub = $('nextSub'), need = $('need');
+  $('hNext').textContent = 'No cards left. Here is what beats you';
+  sub.textContent = `The board is complete, so no card can help now. What matters is what one opponent could be holding. This counts every two card hand they could have, weighted by how ${S.mode === 'any' ? 'often it is dealt' : 'likely they are to play it'}.`;
+  if (!rv) { need.innerHTML = '<p class="sub">Counting every hand…</p>'; return; }
+  const g = Object.entries(rv.groups).sort((a, b) => b[1].w - a[1].w);
+  need.innerHTML = `<div class="stats"><div><strong>${pct(rv.lose / rv.tot)}</strong>of their hands beat you</div><div><strong>${pct(rv.tie / rv.tot)}</strong>tie you</div><div><strong>${pct(1 - (rv.lose + rv.tie) / rv.tot)}</strong>lose to you</div></div>` +
+    (g.length ? `<div class="outs">${g.map(([c, x]) => {
+      const cl = Object.entries(x.cl).sort((a, b) => topPct[a[0]] - topPct[b[0]]);
+      const shown = cl.slice(0, 16).map(([i, n]) => `<span class="${n < rv.avail[i] ? 'p' : ''}">${handName(+i)}</span>`).join('');
+      return `<div class="out"><b>${NAMES[c]}</b><div class="cs">${shown}${cl.length > 16 ? `<span>+${cl.length - 16} more</span>` : ''}</div><div class="w">share of their hands<strong>${pct(x.w / rv.tot)}</strong></div></div>`;
+    }).join('')}</div><p class="sub" style="font-size:14px">Faded hands beat you only with certain suits.</p>` : '<p class="sub">Nothing they could hold beats you. You have the nuts.</p>');
+}
+function riverCount(h, b) {
+  const dead = new Set(h.concat(b)), hv = PK.ev(h.concat(b), 7), arr = [0, 0].concat(b), mm = model();
+  const w = cl => !mm ? 1 : mm.reduce((s, m) => s + m[cl], 0) / mm.length;
+  let tot = 0, lose = 0, tie = 0; const groups = {}, avail = {};
+  for (let a = 0; a < 52; a++) if (!dead.has(a)) for (let c = a + 1; c < 52; c++) if (!dead.has(c)) {
+    const cl = PK.cls(a, c); avail[cl] = (avail[cl] || 0) + 1;
+    const ww = w(cl); if (!ww) continue;
+    arr[0] = a; arr[1] = c; tot += ww;
+    const v = PK.ev(arr, 7);
+    if (v > hv) { lose += ww; const g = groups[PK.cat(v)] ||= { w: 0, cl: {} }; g.w += ww; g.cl[cl] = (g.cl[cl] || 0) + 1; }
+    else if (v === hv) tie += ww;
+  }
+  return { tot, lose, tie, groups, avail };
 }
 function drawDecision() {
   const pot = +S.pot || 0, call = +S.call || 0, el = $('dec'), m = res.main;
   if (!hole() || !m) { el.innerHTML = '<p class="sub" style="margin:0">Pick your cards to see whether a call pays.</p>'; return; }
   const need = call > 0 ? call / (pot + call) : 0, eq = m.eq, ev = eq * (pot + call) - call, y = eq >= need;
-  el.innerHTML = `<div class="call ${y ? 'y' : 'n'}">${call <= 0 ? 'Check, it is free' : y ? 'Calling pays' : 'Fold'}</div>
-   <p style="margin:8px 0 0">You need <b>${pct(need)}</b> equity to break even. You have <b>${pct(eq)}</b>. Each call like this is worth about <b>${ev >= 0 ? '+' : '−'}${Math.abs(ev).toFixed(1)}</b> on average.</p>
-   <div class="cmp"><b style="width:${eq * 100}%"></b><i style="left:calc(${need * 100}% - 1px)"></i><span style="left:${Math.min(92, Math.max(8, need * 100))}%">price ${pct(need, 0)}</span></div>
-   <ul><li>This assumes the betting is over for this street. More bets later can make a call better (if you will win more when you hit) or worse (if you face more bets when you miss).</li><li>Against opponents who stayed in after a raise, use the "top % of hands" slider above. Random hands make most of your holdings look stronger than they really are.</li></ul>`;
+  let head = call <= 0 ? 'Check, it is free' : y ? 'Calling pays' : 'Fold', note = '';
+  if (call > 0 && m.lo != null) {
+    if (m.lo >= need) note = `It pays across the whole range: even at ${pct(m.lo)} you are above the price.`;
+    else if (m.hi < need) note = `Even against the loosest players (${pct(m.hi)}) you are below the price.`;
+    else { head = y ? 'Close: lean call' : 'Close: lean fold'; note = `It depends on who you face. Against tight players you have ${pct(m.tight)}, against loose players ${pct(m.loose)}, and the price is ${pct(need)}.`; }
+  }
+  el.innerHTML = `<div class="call ${head.startsWith('Close') ? '' : y ? 'y' : 'n'}">${head}</div>
+   <p style="margin:8px 0 0">You need <b>${pct(need)}</b> equity to break even. You likely have <b>${pct(eq)}</b>. Each call like this is worth about <b>${ev >= 0 ? '+' : '−'}${Math.abs(ev).toFixed(1)}</b> on average. ${note}</p>
+   <div class="cmp">${m.lo != null ? `<s style="position:absolute;top:10px;bottom:10px;left:${m.lo * 100}%;width:${(m.hi - m.lo) * 100}%;border-inline:2px solid var(--ink);background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat"></s>` : ''}<b style="width:${eq * 100}%"></b><i style="left:calc(${need * 100}% - 1px)"></i><span style="left:${Math.min(92, Math.max(8, need * 100))}%">price ${pct(need, 0)}</span></div>
+   <ul><li>This assumes the betting is over for this street. More bets later can make a call better (if you will win more when you hit) or worse (if you face more bets when you miss).</li><li>Set how opponents play at the top. Random hands make most holdings look stronger than they are against people who stayed in after a raise.</li></ul>`;
 }
 function drawHeat() {
   const opp = S.players - 1, a = PRE[opp], [seat, behind, open] = seatInfo(), h = hole(), me = h ? PK.cls(h[0], h[1]) : -1;
@@ -512,49 +701,71 @@ function drawHeat() {
   $('hHeat').textContent = `Every starting hand against ${opp} opponent${opp > 1 ? 's' : ''}`;
   $('heatSub').textContent = `Darker blue means a higher chance to win. With ${S.players} players the fair share is ${pct(1 / S.players)}, so anything above that beats an average hand. Yellow outlines show a common opening range from the ${seat.toLowerCase()}${behind ? ` (about the top ${open}%)` : ' (none: the big blind does not open)'}.`;
 }
-function drawAll() { drawTable(); drawRead(); drawStreets(); drawNext(); drawPlayers(); drawCats(); drawDecision(); drawHeat(); }
+function drawAll() { drawTable(); drawRead(); drawStreets(); drawNeed(); drawPlayers(); drawTight(); drawCats(); drawDecision(); drawHeat(); }
 
 /* ---------- simulation runs, chunked so the page stays responsive ---------- */
 const pause = () => new Promise(r => setTimeout(r, 0));
 async function run() {
   const my = ++job, h = hole();
-  res = { main: null, streets: [], players: [], next: null };
+  res = {};
   drawAll();
   if (!h) { save(); return; }
-  const b = board(), opp = S.players - 1, rm = rangeMask();
-  const N = 40000;
-  await pause(); if (my !== job) return;
-  res.main = PK.sim(h, b, opp, N, rm);
-  $('iters').textContent = `Main estimate from ${N.toLocaleString()} simulated deals, accurate to about ±0.5 points.`;
+  const b = board(), opp = S.players - 1, mm = model();
+  const step = async () => { await pause(); return my === job; };
+  if (!await step()) return;
+  res.main = est(h, b, opp, 40000, 15000);
+  $('iters').textContent = `Likely value from 40,000 simulated games, accurate to about ±0.5 points.`;
   drawRead(); drawCats(); drawDecision();
+  // street by street
+  res.streets = [];
   const pre = S.slots.slice(2), lens = [0, 3, 4, 5];
   for (let j = 0; j < 4; j++) {
     const k = lens[j], cs = pre.slice(0, k);
     if (cs.some(c => c === null) || k > b.length) continue;
-    if (k === b.length && cs.length === b.length) { res.streets[j] = res.main; continue; }
-    await pause(); if (my !== job) return;
-    res.streets[j] = PK.sim(h, cs, opp, 20000, rm);
+    if (k === b.length) { res.streets[j] = res.main; continue; }
+    if (!await step()) return;
+    res.streets[j] = est(h, cs, opp, 15000, 6000);
   }
   drawStreets();
-  for (let o = 1; o <= 9; o++) {
-    await pause(); if (my !== job) return;
-    res.players[o - 1] = o === opp ? res.main : PK.sim(h, b, o, 8000, rm);
-    drawPlayers();
-  }
-  if (b.length === 3 || b.length === 4) {
+  // cards you need
+  if (b.length === 0) {
+    res.flop = {};
+    for (let r = 12; r >= 0; r--) {
+      if (!await step()) return;
+      res.flop[r] = PK.sim(h, [], opp, 3500, mm, r).eq;
+      if (r % 4 === 0) drawNeed();
+    }
+    drawNeed();
+  } else if (b.length === 3 || b.length === 4) {
     res.next = {};
-    const known = new Set(S.slots.filter(c => c !== null)), t0 = performance.now();
+    const known = new Set(S.slots.filter(c => c !== null));
     let k = 0;
     for (let c = 0; c < 52; c++) {
       if (known.has(c)) continue;
-      res.next[c] = PK.sim(h, b.concat([c]), opp, 2500, rm).eq;
-      if (++k % 4 === 0) { drawNext(); await pause(); if (my !== job) return; }
+      res.next[c] = PK.sim(h, b.concat([c]), opp, 2500, mm).eq;
+      if (++k % 4 === 0) { drawNeed(); if (!await step()) return; }
     }
-    drawNext();
+    drawNeed();
+  } else if (b.length === 5) {
+    if (!await step()) return;
+    res.river = riverCount(h, b); drawNeed();
+  }
+  // players and tightness
+  res.players = [];
+  for (let o = 1; o <= 9; o++) {
+    if (!await step()) return;
+    res.players[o - 1] = o === opp ? res.main : est(h, b, o, 8000, 3000);
+    drawPlayers();
+  }
+  res.tight = [];
+  for (let j = 0; j < TL.length; j++) {
+    if (!await step()) return;
+    res.tight[j] = PK.sim(h, b, opp, 6000, [maskFor(TL[j])]);
+    drawTight();
   }
   save();
 }
-let tmr; const go = () => { clearTimeout(tmr); tmr = setTimeout(run, 60); };
+let tmr; const go = () => { clearTimeout(tmr); tmr = setTimeout(run, 80); };
 
 /* ---------- events ---------- */
 function setCard(c) {
@@ -602,7 +813,8 @@ document.addEventListener('click', e => {
   else if (t.id === 'bAll') { S.slots = [null, null, null, null, null, null, null]; S.act = 0; go(); }
 });
 $('seat').addEventListener('change', e => { S.seat = e.target.value; drawRead(); drawHeat(); save(); });
-$('rng').addEventListener('input', e => { S.rng = +e.target.value; $('rngT').textContent = S.rng >= 100 ? 'any two cards' : `only the top ${S.rng}% of hands`; go(); });
+$('mode').addEventListener('change', e => { S.mode = e.target.value; drawCtl(); go(); });
+for (const id of ['rng', 'lo', 'hi']) $(id).addEventListener('input', e => { S[id] = +e.target.value; drawCtl(); go(); });
 for (const id of ['pot', 'call']) $(id).addEventListener('input', e => { S[id] = e.target.value; drawDecision(); save(); });
 
 /* tooltip */
@@ -622,12 +834,16 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 function start(d) {
   let st = d && d.slots ? d : null;
   if (!st) { try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
-  if (st && Array.isArray(st.slots) && st.slots.length === 7) S = Object.assign(S, st);
-  else { S.slots = [48, 45, null, null, null, null, null]; S.act = 2; }
+  if (st && Array.isArray(st.slots) && st.slots.length === 7) {
+    if (!st.mode) { st.mode = 'unknown'; if (st.rng >= 100) st.rng = 30; }
+    S = Object.assign(S, st);
+  } else { S.slots = [48, 45, null, null, null, null, null]; S.act = 2; }
+  
   run();
 }
 start({});
 }
+
 </script>
 </body>
 </html>
