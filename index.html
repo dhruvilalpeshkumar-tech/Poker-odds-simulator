@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poker odds simulator</title>
+<meta name="description" content="Interactive Texas Hold'em odds simulator: pick your cards, players and board to see your chance of winning at each street, which next cards help, and whether a call pays.">
+<meta property="og:title" content="Poker odds simulator">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230c5a3d%22/%3E%3Ctext x=%2250%22 y=%2272%22 font-size=%2266%22 text-anchor=%22middle%22 fill=%22%23ffffff%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111312);--ink:light-dark(#151515,#ececec);--mute:light-dark(#5c5c5c,#a4a4a4);--line:light-dark(#e4e4e4,#2b2e2c);--soft:light-dark(#f3f4f3,#1b1e1c);--felt:light-dark(#0c5a3d,#0a3d2a);--felt2:light-dark(#0a4c33,#08321f);--chip:#ffd23f;--blue:light-dark(#257de0,#338ced);--red:light-dark(#ec4647,#eb6263);--suitr:#c8102e;--zero:light-dark(#dcdcdc,#3a3c3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:clamp(24px,3.4vw,34px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid var(--chip);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.felt{background:radial-gradient(ellipse at 30% 20%,var(--felt),var(--felt2));color:#fff;padding:28px 0 32px}
+.felt h1{font-size:clamp(32px,5vw,52px)}
+.lede{margin:8px 0 22px;max-width:62ch;color:#ffffffcc}
+.tbl{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.tbl{grid-template-columns:minmax(0,1fr)}}
+.slots{display:flex;flex-wrap:wrap;gap:14px 22px}
+.grp>span{display:block;font-size:13px;color:#ffffffbb;margin-bottom:6px}
+.grp>div{display:flex;gap:6px}
+.card{width:58px;height:82px;border-radius:8px;background:#fff;color:#151515;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:24px;line-height:1;box-shadow:0 2px 6px #0005;border:0;padding:0;cursor:pointer}
+.card i{font-style:normal;font-size:26px}
+.card.r{color:var(--suitr)}
+.card.e{background:#ffffff14;border:2px dashed #ffffff55;box-shadow:none;color:#ffffff88;font-size:13px;font-weight:600}
+.card.on{outline:3px solid var(--chip);outline-offset:2px}
+@media(max-width:520px){.card{width:40px;height:60px;font-size:18px}.card i{font-size:19px}.slots{gap:10px}.grp>div{gap:4px}}
+.picker{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;margin-top:18px}
+.pc{min-height:44px;border-radius:6px;background:#fff;color:#151515;border:0;padding:2px 0;font-weight:700;font-size:15px;line-height:1.05;cursor:pointer}
+.pc.r{color:var(--suitr)}
+.pc.u{opacity:.22}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btns button{background:#ffffff1f;color:#fff}
+.btns button.p{background:var(--chip);color:#1a1a1a}
+.read{background:#00000033;border-radius:16px;padding:20px}
+.big{font-size:clamp(56px,8vw,84px);font-weight:800;font-stretch:112%;line-height:1;font-variant-numeric:tabular-nums}
+.read small{display:block;color:#ffffffcc;font-size:15px;margin-top:4px}
+.wsl{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:16px 0 6px;gap:2px;background:#ffffff22}
+.wsl b{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:#ffffffdd}
+.keys span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.read p{margin:10px 0 0}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:18px}
+.ctl label{font-size:13px;color:#ffffffcc;display:flex;flex-direction:column;gap:4px}
+.ctl .full{grid-column:1/-1}
+.ctl select{min-height:44px;border-radius:10px;border:0;padding:0 10px;background:#fff;color:#151515}
+.step{display:flex;align-items:center;gap:6px}
+.step button{background:#fff;color:#151515;width:44px;padding:0}
+.step output{font-size:24px;font-weight:800;min-width:2ch;text-align:center;color:#fff}
+input[type=range]{width:100%;accent-color:var(--chip);min-height:32px}
+.verdict{margin-top:16px;padding:12px 14px;border-radius:12px;background:#ffffff14;font-size:15px}
+.verdict strong{display:inline-block;padding:2px 10px;border-radius:999px;margin-right:6px;background:var(--chip);color:#1a1a1a}
+.verdict strong.f{background:#ffffff33;color:#fff}
+.note{font-size:13px;color:#ffffffaa;margin-top:10px}
+</style>
+<header class="felt">
+ <div class="wrap">
+  <h1>Poker odds simulator</h1>
+  <p class="lede">Texas Hold'em. Pick your two cards, set the table, and watch your chance of winning change as the flop, turn and river open. Every number comes from thousands of simulated deals.</p>
+  <div class="tbl">
+   <div>
+    <div class="slots" id="slots"></div>
+    <div class="picker" id="picker" aria-label="Card picker"></div>
+    <div class="btns">
+     <button class="p" id="bDeal">Deal next street</button>
+     <button id="bRand">Random hand</button>
+     <button id="bBoard">Clear board</button>
+     <button id="bAll">Clear all</button>
+    </div>
+    <p class="note">Tap a card to put it in the highlighted slot. Tap a slot to choose it, or tap a placed card to take it back.</p>
+   </div>
+   <div class="read" aria-live="polite">
+    <div class="big" id="eq">·</div>
+    <small id="eqSub">Pick two cards to start</small>
+    <div class="wsl" id="wsl"></div>
+    <div class="keys" id="keys"></div>
+    <p id="fair"></p>
+    <p id="made"></p>
+    <div class="ctl">
+     <label>Players at the table<div class="step"><button id="pm" aria-label="Fewer players">−</button><output id="pn">6</output><button id="pp" aria-label="More players">+</button></div></label>
+     <label>Your seat<select id="seat"></select></label>
+     <label class="full"><span>Opponents stay in with: <b id="rngT">any two cards</b></span><input type="range" id="rng" min="5" max="100" step="5" value="100"></label>
+    </div>
+    <div class="verdict" id="guide"></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<style>
+section{padding:44px 0 8px}
+section .sub{color:var(--mute);max-width:70ch;margin:10px 0 20px}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em 5.6em;gap:12px;align-items:center}
+.row .lab{font-weight:700}
+.row .lab small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.track{position:relative;height:26px;background:var(--soft);border-radius:4px}
+.track b{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:0 4px 4px 0}
+.track i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.row .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.row .d{font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.row.cur .lab{color:var(--blue)}
+.row.na .track{background:repeating-linear-gradient(135deg,var(--soft) 0 6px,transparent 6px 12px)}
+@media(max-width:560px){.row{grid-template-columns:5.8em minmax(0,1fr) 3.8em;}.row .d{grid-column:2/-1;margin-top:-6px}}
+.keyline{font-size:13px;color:var(--mute);margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.keyline i{display:inline-block;width:2px;height:14px;background:var(--ink);vertical-align:-2px;margin-right:6px}
+.mini{display:inline-flex;gap:2px;margin-left:4px}
+.mini span{font-size:13px;font-weight:700;padding:0 3px;border-radius:3px;background:var(--soft)}
+.mini span.r{color:var(--suitr)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section>
+ <div class="wrap">
+  <h2 id="hStreet">How your odds move, street by street</h2>
+  <p class="sub">Your equity at each point in the hand, using only the cards known at that moment. The black tick is your fair share: one divided by the number of players. Above the tick you are ahead of an average hand at this table.</p>
+  <div class="rows" id="streets"></div>
+  <div class="keyline"><span><i></i>Fair share</span><span id="iters"></span></div>
+ </div>
+</section>
+
+<style>
+.ncwrap{overflow-x:auto}
+.nc{display:grid;grid-template-columns:repeat(13,minmax(40px,1fr));gap:3px;min-width:560px}
+.nc div{border-radius:5px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.nc div small{font-weight:500;font-size:12px}
+.nc div.k{background:transparent;border:1px dashed var(--line);color:var(--mute)}
+.scale{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-top:12px}
+.scale b{flex:0 1 260px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--red),var(--zero),var(--blue))}
+.stats{display:flex;flex-wrap:wrap;gap:12px 36px;margin:0 0 18px}
+.stats div{font-size:14px;color:var(--mute)}
+.stats strong{display:block;font-size:34px;font-weight:800;font-stretch:112%;color:var(--ink);line-height:1.1}
+.empty{padding:24px;border:1px dashed var(--line);border-radius:12px;color:var(--mute)}
+</style>
+<section>
+ <div class="wrap">
+  <h2 id="hNext">What the next card does</h2>
+  <p class="sub">After the flop or turn, every card still in the deck could come next. Each square shows your equity if that card lands. Blue cards help you, red cards hurt you. Strong helpers are your outs.</p>
+  <div id="next"></div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap two">
+  <div>
+   <h2 id="hPlayers">Same cards, more players</h2>
+   <p class="sub">Your equity with the same cards against 1 to 9 opponents. Each extra player is one more hand that might beat you, so equity falls fast. The fair share falls too, so compare the bar with the tick.</p>
+   <div class="rows" id="players"></div>
+  </div>
+  <div>
+   <h2>Where you end up by the river</h2>
+   <p class="sub">The chance that your best five cards, once all five board cards are out, make each kind of hand.</p>
+   <div class="rows" id="cats"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.pot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px;align-items:start}
+@media(max-width:760px){.pot{grid-template-columns:minmax(0,1fr)}}
+.pot label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);margin-bottom:14px}
+.pot input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+.dec{border-radius:16px;padding:22px;background:var(--soft)}
+.dec .call{font-size:clamp(34px,5vw,48px);font-weight:800;font-stretch:112%;line-height:1}
+.dec .call.y{color:var(--blue)}.dec .call.n{color:var(--red)}
+.cmp{position:relative;height:34px;margin:22px 0 30px;background:var(--bg);border-radius:6px}
+.cmp b{position:absolute;left:0;top:0;bottom:0;border-radius:6px 0 0 6px;background:var(--blue)}
+.cmp i{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--ink)}
+.cmp span{position:absolute;top:40px;font-size:13px;white-space:nowrap;transform:translateX(-50%)}
+.dec ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:15px}
+</style>
+<section>
+ <div class="wrap">
+  <h2>Call or fold</h2>
+  <p class="sub">Calling is worth it when your equity is bigger than your price. Your price is the amount to call divided by the pot after your call.</p>
+  <div class="pot">
+   <div>
+    <label>Pot before your call<input id="pot" type="number" min="0" step="1" value="120" inputmode="decimal"></label>
+    <label>Amount you must call<input id="call" type="number" min="0" step="1" value="40" inputmode="decimal"></label>
+    <p class="sub" style="margin:0">Chips or dollars, any unit works.</p>
+   </div>
+   <div class="dec" id="dec"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.hmwrap{overflow-x:auto}
+.hm{display:grid;grid-template-columns:repeat(13,minmax(34px,1fr));gap:2px;min-width:480px}
+.hm button{min-height:40px;border:0;border-radius:3px;font-size:13px;font-weight:700;padding:0;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
+.hm button.in{box-shadow:inset 0 0 0 3px var(--chip)}
+.hm button.me{outline:3px solid var(--ink);outline-offset:-1px;z-index:1}
+.scale b.seq{flex:0 1 260px;height:10px;border-radius:5px;background:linear-gradient(90deg,#cce3fd,#84b9f3,#338ced,#1b64be,#0e3d7e)}
+.chip{display:inline-block;width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 3px var(--chip);vertical-align:-2px;margin-right:6px}
+</style>
+<section style="padding-bottom:56px">
+ <div class="wrap">
+  <h2 id="hHeat">Every starting hand</h2>
+  <p class="sub" id="heatSub"></p>
+  <div class="hmwrap"><div class="hm" id="hm"></div></div>
+  <div class="scale"><span id="hmLo"></span><b class="seq"></b><span id="hmHi"></span><span style="margin-left:12px"><span class="chip"></span>Common opening range for your seat</span></div>
+  <p class="sub" style="font-size:14px;margin-top:18px">Suited hands sit above the diagonal, offsuit hands below, pairs on it. Tap any square to load that hand. Equity here is against random hands, computed ahead of time from 20,000 deals per hand. The opening ranges are rough rules of thumb for an unraised pot, not a solver's answer.</p>
+ </div>
+</section>
+
+<div id="tip" style="position:fixed;pointer-events:none;z-index:9;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .1s;max-width:240px"></div>
+
+<script>
+// Texas Hold'em engine: 7 card evaluator and Monte Carlo equity.
+// Card id 0..51: rank = id >> 2 (0 = 2 ... 12 = A), suit = id & 3.
+const PK = (() => {
+  const B = 1 << 20;
+  const cnt = new Int8Array(13), sm = new Int32Array(4), sc = new Int8Array(4);
+  function straightTop(m) {
+    m = (m << 1) | ((m >> 12) & 1);
+    for (let r = 12; r >= 3; r--) if (((m >> (r - 3)) & 31) === 31) return r;
+    return -1;
+  }
+  function top(m, k) {
+    let v = 0, n = 0;
+    for (let r = 12; r >= 0 && n < k; r--) if ((m >> r) & 1) { v = v * 16 + r; n++; }
+    while (n < k) { v *= 16; n++; }
+    return v;
+  }
+  // c: array of card ids, n: how many to use
+  function ev(c, n) {
+    cnt.fill(0); sm.fill(0); sc.fill(0);
+    let all = 0;
+    for (let i = 0; i < n; i++) {
+      const x = c[i], r = x >> 2, s = x & 3;
+      cnt[r]++; sm[s] |= 1 << r; sc[s]++; all |= 1 << r;
+    }
+    for (let s = 0; s < 4; s++) if (sc[s] >= 5) {
+      const st = straightTop(sm[s]);
+      if (st >= 0) return 8 * B + st;
+      return 5 * B + top(sm[s], 5);
+    }
+    let q = -1, t1 = -1, t2 = -1, p1 = -1, p2 = -1;
+    for (let r = 12; r >= 0; r--) {
+      const k = cnt[r];
+      if (k === 4) q = r;
+      else if (k === 3) { if (t1 < 0) t1 = r; else if (t2 < 0) t2 = r; }
+      else if (k === 2) { if (p1 < 0) p1 = r; else if (p2 < 0) p2 = r; }
+    }
+    if (q >= 0) return 7 * B + q * 16 + top(all & ~(1 << q), 1);
+    if (t1 >= 0 && (t2 >= 0 || p1 >= 0)) return 6 * B + t1 * 16 + Math.max(t2, p1);
+    const st = straightTop(all);
+    if (st >= 0) return 4 * B + st;
+    if (t1 >= 0) return 3 * B + t1 * 256 + top(all & ~(1 << t1), 2);
+    if (p2 >= 0) return 2 * B + p1 * 256 + p2 * 16 + top(all & ~((1 << p1) | (1 << p2)), 1);
+    if (p1 >= 0) return 1 * B + p1 * 4096 + top(all & ~(1 << p1), 3);
+    return top(all, 5);
+  }
+  const cat = v => Math.floor(v / B);
+
+  // 169 starting hand classes. index: pair r -> r*13+r; suited hi>lo -> hi*13+lo; offsuit -> lo*13+hi
+  function cls(a, b) {
+    let r1 = a >> 2, r2 = b >> 2;
+    if (r1 < r2) { const t = r1; r1 = r2; r2 = t; }
+    if (r1 === r2) return r1 * 13 + r1;
+    return (a & 3) === (b & 3) ? r1 * 13 + r2 : r2 * 13 + r1;
+  }
+
+  // Monte Carlo. hole: [a,b]; board: known board cards (0..5); opp: opponents;
+  // inRange: optional Uint8Array(169) of allowed opponent classes (null = any two cards)
+  function sim(hole, board, opp, iters, inRange) {
+    const dead = new Uint8Array(52);
+    hole.forEach(c => dead[c] = 1); board.forEach(c => dead[c] = 1);
+    const deck = [];
+    for (let c = 0; c < 52; c++) if (!dead[c]) deck.push(c);
+    const L = deck.length, used = new Int32Array(L);
+    const h = new Int32Array(7), o = new Int32Array(7);
+    const k = board.length;
+    for (let i = 0; i < k; i++) { h[2 + i] = board[i]; o[2 + i] = board[i]; }
+    h[0] = hole[0]; h[1] = hole[1];
+    const oc = new Int32Array(opp * 2);
+    let win = 0, tie = 0, share = 0;
+    const cats = new Float64Array(9);
+    const pick = stamp => { let j; do j = (Math.random() * L) | 0; while (used[j] === stamp); used[j] = stamp; return j; };
+    for (let it = 1; it <= iters; it++) {
+      // opponents first (range filter applies to their hole cards only), then the board
+      for (let p = 0; p < opp; p++) {
+        let a, b, tries = 0;
+        for (;;) {
+          a = pick(it); b = pick(it);
+          if (!inRange || inRange[cls(deck[a], deck[b])] || ++tries > 60) break;
+          used[a] = 0; used[b] = 0;
+        }
+        oc[2 * p] = deck[a]; oc[2 * p + 1] = deck[b];
+      }
+      for (let i = k; i < 5; i++) { const c = deck[pick(it)]; h[2 + i] = c; o[2 + i] = c; }
+      const hv = ev(h, 7);
+      cats[cat(hv)]++;
+      let best = -1, nb = 0;
+      for (let p = 0; p < opp; p++) {
+        o[0] = oc[2 * p]; o[1] = oc[2 * p + 1];
+        const v = ev(o, 7);
+        if (v > best) { best = v; nb = 1; } else if (v === best) nb++;
+      }
+      if (hv > best) win++;
+      else if (hv === best) { tie++; share += 1 / (nb + 1); }
+    }
+    return { win: win / iters, tie: tie / iters, lose: 1 - (win + tie) / iters, eq: (win + share) / iters, cats: Array.from(cats, x => x / iters) };
+  }
+  return { ev, cat, cls, sim, B };
+})();
+if (typeof module !== 'undefined') module.exports = PK;
+
+</script>
+<script>
+{
+const PRE = {"1":[50.7,32.4,33.7,33.6,34.7,34.6,37.1,38.7,41.6,44.2,46.9,50.4,54.9,36.3,53.7,35.4,36.1,36,37,37.8,39.5,42.9,45.1,48.2,51.6,55.9,36.8,38.8,57.1,38.3,38,38.2,39.4,40.9,43.8,46.2,48.6,52.1,56.6,38.3,39.1,41.5,60.4,39.9,40.4,41.8,42.5,44.4,46.8,50.3,53.7,57.6,37.5,39.8,41.2,43.3,63.1,42.3,43.1,44.5,45.9,48.1,50.4,54,57.5,38.8,39.9,41.3,43.5,45.2,66.8,45,46.5,47.9,50,51.6,55.2,58.8,40.2,40.6,42.8,44.2,46.1,47.7,69,47.7,50.5,51.7,53.5,55.9,60.4,42.3,42.9,43.9,45.9,47.8,48.6,50.6,72,51.1,53.2,55,57.3,61.3,44.6,45.7,46.7,47.2,49.3,50.3,52.7,54,75.1,55.4,58.2,60.1,62.4,47.2,48.2,48.8,50.2,50.5,53.1,53.9,55.9,57.6,77.6,57.3,60.4,64.1,50.2,51.3,51.3,52.7,53.3,54.3,56.1,58.2,59.4,60.6,80,62,64.4,52.9,53.8,54.3,55.6,56.8,57.4,58.2,59.5,61.3,62.2,63.6,82.4,65.3,57.2,58.4,58.4,59.7,59.8,60.8,61.8,62.7,65.3,65.6,66.6,66.8,85.3],"2":[30.8,19.2,20.2,21.6,20.7,20.5,21.5,22.7,24.2,26.7,28.8,31.3,35.2,23.7,33.9,22.5,23.4,22.5,22.3,22.2,23.5,25.1,26.8,29.8,32.6,35.4,24.8,27,36.6,25.2,25,24.5,24.2,24.5,26.7,28.2,31.2,33.2,37.9,25.7,27.6,28,40.2,26.5,26.2,26.2,26.6,26.8,29.1,31.3,33.7,37.7,24.5,27,27.9,29.9,43.1,28.7,28.7,29,28.7,29.6,32.3,35,38,25.1,26,28.2,30.7,32.1,46.8,30.4,30.5,31.6,31.5,33.4,36.2,40,25.9,26.2,28.8,30,32.4,34.1,50.1,33.1,33.1,34.2,34.8,37.1,41.1,27.2,27.6,28.5,30,31.5,33.9,35.4,54.1,35.6,36.5,37.7,39.4,41.2,28.7,29.2,30.3,30.4,32.5,34.5,36.6,38.4,58,39.8,39.9,41.8,44.1,30.4,30.6,32.3,33.2,33.3,35,37,39.7,42.2,61,41.5,42.9,45.3,32.2,32.9,34.3,35.3,35.9,36.7,39.1,40.7,43.3,44.4,64.7,44.3,46.5,34.6,35.4,36.9,37.9,38.5,38.4,40.5,42.2,44.4,46.1,46.4,69.6,48.1,38.5,39.6,40.6,40.9,41.2,42,43.8,45.6,46.6,48.6,50.1,50.8,73.1],"3":[22.2,14,15,15.4,14.9,14.9,15,16.3,17.6,18.3,19.8,22.4,25.1,18.2,24.1,16.1,17.2,16.8,15.8,15.4,17,18.5,18.9,20.7,23,26.9,19.4,20.2,26.7,19.4,18.7,17.9,17.4,17.3,18.9,19.7,21.5,23.8,27.4,19.7,21.2,22.5,29.4,20,19.8,19,19.1,19.4,20.4,22.1,24.3,27.6,19.2,20.3,22.6,23.9,31.8,21.2,21.4,20.7,21.2,21.7,23.2,25.7,27,18.3,20.1,21.6,23.7,24.9,35.2,22.5,23,22.6,22.9,23.4,26.2,29.1,19.3,20,20.9,23.5,25,26.9,37.9,25.1,25.4,26,25.9,26.9,30.1,20.3,20.5,21.4,23.7,24.7,26.3,28.6,41.2,28,27.7,28.4,29.5,30.8,21.9,22.2,22.4,23.4,25,26.9,28.6,30.8,45.6,30.3,31.1,31.9,34.2,23.3,23.3,24.3,24.6,25.5,27.1,29.6,31.3,33.9,48.7,32.8,33.5,35.5,24.1,25.1,25.6,26.1,27.2,28.2,29.8,31.9,35,35.7,53,35.1,36.5,26.4,27.6,27.2,27.8,28.9,29.3,30.7,33.4,35.3,36.8,38.5,58.2,38.6,29.5,30,30.9,31.6,30.6,32.9,33.7,35.2,37.6,38.8,39.8,41.3,63.7],"4":[17.6,11,11.8,12.2,11.1,10.5,11.7,12.1,13.5,14.5,15.5,17,19.7,15.5,18.6,13.1,13.6,12.9,12.1,12,12.7,14.1,15,16.2,17.6,20.4,15.4,16.9,20.5,15.2,14,14,13.5,12.9,14.3,15,16.1,18.5,21.9,16.6,17.7,18.9,22.4,16.2,15.4,14.9,14.5,15,16,17.2,18.8,22,15.6,16.8,18.4,19.7,24,17.2,16.6,16.8,16.4,16.1,18,19.6,21.4,15,16.4,17.9,19.3,20.3,27,18.6,18,18.4,18.3,18.9,20,22.9,15.8,15.6,17.8,18.8,21.1,22.7,29.3,20.1,20.5,20.5,20.8,21.7,23.6,16.6,16.7,16.7,18.5,20,21.8,23.4,32.7,22.7,22.8,23.1,23.5,24.8,17.6,17.8,18.4,19.1,20.4,22.1,24.1,26.2,36.6,24.7,25.6,26.7,27.1,18.5,18.8,19.6,20.1,20.8,22.3,24.2,26.2,28.3,40.4,27.1,27.6,29.5,19.9,19.9,20.4,21.4,21.6,22.9,24.2,26.1,29.4,30.6,44.5,28.9,30.9,21.6,21.3,22.3,22.3,23.4,24.7,25.1,27.1,29.8,31.3,32.5,49.4,32.4,24.2,24.4,25.3,25.9,25.7,26.2,27.6,28,30.6,32.2,33.6,34.9,55.9],"5":[15.2,9.2,9.5,10,9.3,8.8,9.1,9.7,10.6,11.8,12.5,14.1,16.7,13.2,16.4,10.8,11.2,10.6,9.9,9.4,10.2,10.9,11.5,12.8,14.4,17.4,13.5,15.1,17.2,12,11.5,11.8,10.4,10.7,11.6,12.2,13.2,14.7,17.4,14.3,15.7,16.6,18.7,13,12.5,12.5,11.9,11.9,12.7,13.8,15,18,13.1,14.7,16.7,17,20.7,14.5,13.7,13.5,13.6,13.1,14.8,16.1,17.8,12.6,13.9,15.2,16.7,18,21.9,15.6,15,14.9,14.6,15.2,16.8,18.3,13.5,13.6,14.8,16.5,17.7,18.8,24.2,16.5,16.9,17.1,17,17.6,19.3,14,14.3,14.6,15.9,17.3,19,19.8,27,19.3,19,18.9,19.4,19.9,14.5,14.9,15.5,16.2,17.7,19.2,20.2,22.3,29.8,21.5,21.3,22.3,22.9,15.8,15.8,16.1,16.7,17.3,18.9,20.2,22.6,25.2,34.1,22.5,23.6,24.1,17.3,17.1,17.5,17.9,18.2,19.2,20.8,22.6,25,26.7,38.3,24.7,26,18.1,18.3,18.2,19.4,19.7,20.4,21.3,23.5,25.6,27,28.6,43.4,27.4,20.2,21.1,22.2,21.3,21,22.7,23.2,23.9,26.6,27.7,29.4,31.2,49.5],"6":[14.1,7.9,8.2,8.7,7.9,7.4,7.8,8,8.5,9.7,10.3,11.6,13.7,11.9,14.2,9.5,9.9,9,8.6,7.7,8.2,9,9.8,10.8,12,14.5,11.8,13.1,15.2,10.8,10.5,9.6,9.1,8.6,9.4,10.1,11,12.9,14.6,12.8,13.9,14.8,16,11.8,10.9,10.4,10.2,9.8,10.4,11.5,12.9,15.1,11.6,13.2,13.8,15.6,17.2,12.6,11.9,11.9,11.3,11,12.1,13.2,14.5,11.4,12.3,13.7,14.9,15.9,18.6,13.3,13.3,12.6,12.4,12.3,13.2,15,11.8,11.5,13.2,13.9,15.4,17,19.9,14.3,14.7,14.6,14.3,15.1,16.3,11.9,12.3,12.5,13.6,15,16.7,17.6,23.1,16.5,15.8,16,16.4,17.1,12.8,13.5,13.2,14.3,14.9,16.5,17.8,19.7,25.3,18.5,18.6,19.1,19.3,13.3,13.9,14.4,14.8,14.7,16.5,18.1,20.4,22.2,28,20.3,19.9,20.7,14.1,15.4,15.5,15.2,16.3,16.9,18.1,19.5,22.2,23.5,33,21.6,22.2,15.6,16.1,16.8,17.1,17.3,18,18.6,20.5,23.1,23.6,25.2,37.2,24.9,18.6,18.9,19.6,19.6,18.7,19.5,20.2,21.2,23.8,24.7,26,27.2,43.6],"7":[13.4,6.6,7.5,7.9,6.8,6.5,6.4,7.1,7.2,8,9.2,9.8,12.2,11.1,13.4,8.6,8.8,8.2,7.3,6.7,6.9,8,8.2,9.3,9.9,12.3,10.9,11.8,14,9.6,9,8.6,7.8,7.4,8.1,8.9,9.3,10.6,12.9,11.5,12.7,13.8,14.6,10,10,8.8,8.5,8.3,8.8,9.8,10.9,13,10.9,11.7,13.1,13.7,15.2,10.5,10.5,10,9.5,9.3,9.5,11.4,12.3,10.1,11.2,12.3,13.5,14.4,16.6,11.5,10.8,11.2,10.7,10.4,11.8,12.8,10.3,10.7,11.6,12.9,13.9,15.1,17.4,12.4,12.4,12.3,12.1,12.6,14,10.8,11,11.1,12.4,13.6,15.3,16,19.4,14.2,13.8,13.8,14.3,14.5,11.5,11.8,12.1,12.1,13.6,15,15.7,18.1,21.9,16.1,16,16.9,17,12.2,12.8,12.3,12.8,13.3,14.1,16,17.3,19.8,24.9,17.1,17.7,18.6,13.4,13.7,13.5,13.9,14.1,14.2,15.8,17.4,19.7,20.8,28,19,19.8,14.6,14.9,14.6,14.8,15.5,16,16.7,18.4,20.2,21.5,22.6,33.5,22,16.7,16.8,17.3,17.7,17.2,17.5,18.1,18.9,21.2,22,23.6,25,38.9],"8":[12.9,6.2,6.4,6.8,6.1,5.5,5.7,6,6.5,7,7.5,8.3,10.2,10.1,12.6,7.1,8.1,7.4,6.1,5.7,6.1,6.9,6.9,7.8,8.7,10.8,10.4,11.1,13.1,9.2,7.9,7.6,6.9,6.4,6.9,7.4,8.1,9.1,11.1,10.6,11.5,12.7,13.4,9.5,8.7,7.9,7.3,7.3,7.8,8.5,9.2,11.3,9.5,10.7,12,13,13.9,9.5,8.9,8.4,8.2,8,8.8,10.2,10.8,9.5,10.5,11,12.4,13,14.8,10.2,10,9.7,9.4,9.4,10,11.3,9.5,9.9,10.5,12,13.1,13.5,15.6,10.9,11,10.6,10.4,10.6,12,9.9,10.4,10.5,11.2,12.5,13.9,14.6,17.5,12.6,11.7,12,12.2,12.3,10.4,10.7,11,11.2,12.5,13.7,14.6,16.5,19.3,14.6,14.5,14.7,15.2,11.2,11.4,11.5,12,12,13,14.5,16,18.1,21.5,15.2,15.3,16.2,11.9,12.2,12.3,12.6,12.8,13.2,14.5,15.5,18.1,18.5,24.7,16.8,17.6,12.8,13.1,13.7,14,13.9,14.2,14.4,16.6,18.2,19.3,21.2,28.9,19.6,15.2,15.1,15.6,15.9,15,15.4,16.2,17,19.1,20,20.6,22.7,34.9],"9":[12.2,5.6,6,6.1,5.4,4.8,4.9,5.3,5.6,6.4,6.9,7.6,9.2,9.2,12.1,7.1,7.5,6.5,5.8,5.1,5.3,6,6.3,7.1,7.4,9.5,9.5,10.1,11.8,8.3,7.7,6.4,6.4,5.6,6.1,6.5,7,8.1,9.6,10,10.5,12,12.3,8.3,8,7.3,6.9,6.3,6.8,7.4,8.2,10.1,9.2,10.2,11.1,12.2,12.6,8.9,8.3,7.8,7.4,6.8,7.5,8.5,9.5,8.7,9.9,10.3,11.6,12.1,13.4,9.3,8.8,8.6,8.1,7.9,8.9,10.1,8.7,8.8,9.9,11,12,12.7,14.5,9.5,10.3,9.7,8.9,9.7,10.4,9.1,9.4,9.4,10.5,11.6,12.5,13.4,15.3,11.1,10.7,10.6,10.7,10.8,9.5,9.9,9.7,9.9,11.5,12.4,13.4,14.4,17.2,13,12.8,13.6,13.6,10.6,10.2,10.4,10.7,11.1,12,12.7,14.4,17,19.5,14.3,13.9,14.5,10.9,10.9,11.3,11.5,11.7,12,13.2,14.6,16.5,17.9,22.1,14.7,15.9,12,12.2,12.2,12.5,12.5,13.1,14,15.1,16.9,17.6,18.7,25.9,17.1,13.8,13.7,14.5,14.6,13.8,14.1,14.8,15.5,17.4,18,19.5,20.6,30.9]};
+const R = '23456789TJQKA', SU = ['♣','♦','♥','♠'], RN = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const NAMES = ['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush'];
+const PLUR = ['twos','threes','fours','fives','sixes','sevens','eights','nines','tens','jacks','queens','kings','aces'];
+const $ = id => document.getElementById(id);
+const red = c => (c & 3) === 1 || (c & 3) === 2;
+const lab = c => RN[c >> 2] + SU[c & 3];
+const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
+const SLOTN = ['Your hand','Your hand','Flop','Flop','Flop','Turn','River'];
+
+let S = { slots: [null,null,null,null,null,null,null], act: 0, players: 6, seat: 'Button', rng: 100, pot: 120, call: 40 };
+let res = { main: null, streets: [], players: [], next: null };
+let job = 0;
+
+/* ranking of the 169 classes: equity vs two random hands */
+const combos = i => { const r = Math.floor(i / 13), c = i % 13; return r === c ? 6 : (r > c ? 4 : 12); };
+const order = [...Array(169).keys()].sort((a, b) => PRE[2][b] - PRE[2][a]);
+const topPct = new Float64Array(169);
+{ let cum = 0; for (const i of order) { cum += combos(i); topPct[i] = cum / 1326 * 100; } }
+const handName = i => { const r = Math.floor(i / 13), c = i % 13; return r === c ? R[r] + R[r] : r > c ? R[r] + R[c] + 's' : R[c] + R[r] + 'o'; };
+
+/* seats and common opening ranges by players left to act */
+const OPEN = { 1: 40, 2: 43, 3: 27, 4: 20, 5: 16, 6: 13, 7: 12, 8: 10, 9: 9 };
+function seats(n) {
+  if (n === 2) return [['Button', 1, 80], ['Big blind', 0, 0]];
+  const s = [];
+  if (n >= 5) s.push(['Early', n - 1]);
+  const mid = Math.round((n + 2) / 2);
+  if (n >= 6 && mid < n - 1 && mid > 3) s.push(['Middle', mid]);
+  if (n >= 4) s.push(['Cutoff', 3]);
+  s.push(['Button', 2], ['Small blind', 1], ['Big blind', 0]);
+  return s.map(([a, b]) => [a, b, OPEN[b] || 0]);
+}
+const seatInfo = () => seats(S.players).find(s => s[0] === S.seat) || seats(S.players)[0];
+
+const hole = () => S.slots.slice(0, 2).every(c => c !== null) ? S.slots.slice(0, 2) : null;
+const board = () => S.slots.slice(2).filter(c => c !== null);
+function rangeMask() {
+  if (S.rng >= 100) return null;
+  const m = new Uint8Array(169);
+  let any = false;
+  for (const i of order) if (topPct[i] - combos(i) / 13.26 < S.rng) { m[i] = 1; any = true; }
+  return any ? m : null;
+}
+
+/* ---------- rendering: table ---------- */
+function cardHTML(c, i) {
+  const on = i === S.act ? ' on' : '';
+  if (c === null) return `<button class="card e${on}" data-s="${i}" aria-label="Empty ${SLOTN[i]} slot">${i < 2 ? 'pick' : '·'}</button>`;
+  return `<button class="card${red(c) ? ' r' : ''}${on}" data-s="${i}" aria-label="${lab(c)}, tap to remove">${RN[c >> 2]}<i>${SU[c & 3]}</i></button>`;
+}
+function drawTable() {
+  const g = [['Your hand', [0, 1]], ['Flop', [2, 3, 4]], ['Turn', [5]], ['River', [6]]];
+  $('slots').innerHTML = g.map(([t, ix]) => `<div class="grp"><span>${t}</span><div>${ix.map(i => cardHTML(S.slots[i], i)).join('')}</div></div>`).join('');
+  const used = new Set(S.slots.filter(c => c !== null));
+  let h = '';
+  for (const s of [3, 2, 0, 1]) for (let r = 12; r >= 0; r--) { const c = r * 4 + s; h += `<button class="pc${red(c) ? ' r' : ''}${used.has(c) ? ' u' : ''}" data-c="${c}" aria-label="${lab(c)}">${RN[r]}<br>${SU[s]}</button>`; }
+  $('picker').innerHTML = h;
+  $('pn').textContent = S.players;
+  const ss = seats(S.players);
+  if (!ss.some(s => s[0] === S.seat)) S.seat = ss.find(s => s[0] === 'Button')[0];
+  $('seat').innerHTML = ss.map(([n, b]) => `<option${n === S.seat ? ' selected' : ''}>${n}</option>`).join('');
+  $('rng').value = S.rng;
+  $('rngT').textContent = S.rng >= 100 ? 'any two cards' : `only the top ${S.rng}% of hands`;
+  $('pot').value = S.pot; $('call').value = S.call;
+}
+function nextEmpty(from) { for (let k = 0; k < 7; k++) { const i = (from + k) % 7; if (S.slots[i] === null) return i; } return -1; }
+
+function drawRead() {
+  const m = res.main, h = hole(), n = S.players, fair = 1 / n;
+  if (!h) {
+    $('eq').textContent = '·'; $('eqSub').textContent = 'Pick your two cards to start';
+    $('wsl').innerHTML = ''; $('keys').innerHTML = ''; $('fair').textContent = ''; $('made').textContent = '';
+  } else if (m) {
+    $('eq').textContent = pct(m.eq);
+    $('eqSub').textContent = `chance to win the pot against ${n - 1} opponent${n > 2 ? 's' : ''} (ties count as a share)`;
+    $('wsl').innerHTML = `<b style="width:${m.win * 100}%;background:var(--chip)"></b><b style="width:${m.tie * 100}%;background:#ffffffaa"></b><b style="width:${m.lose * 100}%;background:#ffffff33"></b>`;
+    $('keys').innerHTML = `<span style="--c:var(--chip)">Win ${pct(m.win)}</span><span style="--c:#ffffffaa">Split ${pct(m.tie)}</span><span style="--c:#ffffff33">Lose ${pct(m.lose)}</span>`;
+    const x = m.eq / fair;
+    $('fair').innerHTML = `Fair share with ${n} players is ${pct(fair)}. You have <b>${x.toFixed(2)}×</b> that, ${x >= 1 ? 'better' : 'worse'} than an average hand here.`;
+    $('made').innerHTML = 'Right now you hold: <b>' + madeName(h, board()) + '</b>';
+  }
+  drawGuide();
+}
+function madeName(h, b) {
+  const cs = h.concat(b);
+  if (cs.length < 5) return h[0] >> 2 === h[1] >> 2 ? 'a pair of ' + PLUR[h[0] >> 2] : RN[Math.max(h[0] >> 2, h[1] >> 2)] + ' high, no pair yet';
+  const v = PK.ev(cs, cs.length), c = PK.cat(v), w = v % PK.B;
+  if (c === 0) return RN[Math.floor(w / 65536)] + ' high, no pair';
+  if (c === 1) return 'a pair of ' + PLUR[Math.floor(w / 4096)];
+  if (c === 2) return 'two pair, ' + PLUR[Math.floor(w / 256)] + ' and ' + PLUR[Math.floor(w / 16) % 16];
+  if (c === 3) return 'three ' + PLUR[Math.floor(w / 256)];
+  return NAMES[c].toLowerCase();
+}
+function drawGuide() {
+  const h = hole(), [seat, behind, open] = seatInfo(), g = $('guide');
+  if (!h) { g.innerHTML = `From the ${seat.toLowerCase()}, players commonly open with about the top ${open || '·'}% of hands.`; return; }
+  const i = PK.cls(h[0], h[1]), tp = topPct[i];
+  const top = `${handName(i)} ranks in the top ${Math.max(1, Math.round(tp))}% of starting hands`;
+  if (board().length) { g.innerHTML = `<strong class="f">After the flop</strong>The seat guide is for the first decision. From here, compare equity with your price in the call or fold box below.`; return; }
+  if (behind === 0) { g.innerHTML = `<strong class="f">Big blind</strong>You act last before the flop and already have chips in. If someone raises, use the call or fold box below. ${top}.`; return; }
+  const ok = tp <= open;
+  g.innerHTML = `<strong class="${ok ? '' : 'f'}">${ok ? 'Play: raise' : 'Fold'}</strong>${top}. With ${behind} player${behind > 1 ? 's' : ''} still to act behind you, a common opening range is about the top ${open}%.`;
+}
+
+/* ---------- rendering: sections ---------- */
+const tick = f => `<i style="left:calc(${f * 100}% - 1px)"></i>`;
+const mini = cs => `<span class="mini">${cs.map(c => `<span class="${red(c) ? 'r' : ''}">${lab(c)}</span>`).join('')}</span>`;
+function drawStreets() {
+  const b = S.slots.slice(2), fair = 1 / S.players;
+  const st = [['Preflop', 0, []], ['Flop', 3, b.slice(0, 3)], ['Turn', 4, b.slice(3, 4)], ['River', 5, b.slice(4, 5)]];
+  let prev = null;
+  $('streets').innerHTML = st.map(([t, k, cs], j) => {
+    const r = res.streets[j];
+    if (!hole() || !r) { prev = null; return `<div class="row na"><div class="lab">${t}<small>${hole() ? 'deal to see' : 'pick cards'}</small></div><div class="track">${tick(fair)}</div><div class="v">·</div><div class="d"></div></div>`; }
+    const d = prev === null ? '' : (r.eq - prev >= 0 ? '+' : '−') + Math.abs(100 * (r.eq - prev)).toFixed(1) + ' pts';
+    prev = r.eq;
+    return `<div class="row" data-tip="${t}: win ${pct(r.win)}, split ${pct(r.tie)}, lose ${pct(r.lose)}"><div class="lab">${t}${cs.length && cs.every(c => c !== null) ? mini(cs) : ''}</div><div class="track"><b style="width:${r.eq * 100}%"></b>${tick(fair)}</div><div class="v">${pct(r.eq)}</div><div class="d">${d}</div></div>`;
+  }).join('');
+  const k = board().length;
+  $('hStreet').textContent = !hole() ? 'How your odds move, street by street' : k === 0 ? 'Your odds before the flop' : `Your odds after the ${k >= 5 ? 'river' : k === 4 ? 'turn' : 'flop'}`;
+}
+function drawPlayers() {
+  const h = hole();
+  $('players').innerHTML = [...Array(9)].map((_, j) => {
+    const n = j + 2, r = res.players[j], f = 1 / n, cur = n === S.players ? ' cur' : '';
+    if (!h || !r) return `<div class="row na${cur}"><div class="lab">${n} players</div><div class="track">${tick(f)}</div><div class="v">·</div><div class="d"></div></div>`;
+    return `<div class="row${cur}" data-tip="${n} players: equity ${pct(r.eq)}, fair share ${pct(f)}"><div class="lab">${n} players</div><div class="track"><b style="width:${r.eq * 100}%"></b>${tick(f)}</div><div class="v">${pct(r.eq)}</div><div class="d">${(r.eq / f).toFixed(2)}× fair</div></div>`;
+  }).join('');
+}
+function drawCats() {
+  const m = res.main;
+  $('cats').innerHTML = NAMES.map((t, c) => {
+    const p = m && hole() ? m.cats[c] : null;
+    return `<div class="row${p === null ? ' na' : ''}"><div class="lab">${t}</div><div class="track"><b style="width:${p === null ? 0 : Math.max(p * 100, p > 0 ? .6 : 0)}%"></b></div><div class="v">${p === null ? '·' : pct(p, p < .01 && p > 0 ? 2 : 1)}</div><div class="d"></div></div>`;
+  }).join('');
+}
+function mix(a, b, t) { const p = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; }
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+function drawNext() {
+  const el = $('next'), k = board().length, h = hole();
+  if (!h || k < 3 || k > 4) {
+    $('hNext').textContent = 'What the next card does';
+    el.innerHTML = `<div class="empty">${!h ? 'Pick your two cards first.' : k === 5 ? 'All five board cards are out, so no more cards are coming. Your equity is final for these cards.' : 'Deal the flop (three board cards) to see how each possible turn card would change your odds.'}</div>`;
+    return;
+  }
+  const n = res.next, base = res.main ? res.main.eq : 0;
+  const z = dark() ? '#3a3c3b' : '#dcdcdc', bl = dark() ? '#338ced' : '#1b64be', rd = dark() ? '#eb6263' : '#d8302f';
+  const known = new Set(S.slots.filter(c => c !== null));
+  let help = 0, hurt = 0, cnt = 0, sum = 0, h2 = '';
+  for (const s of [3, 2, 0, 1]) for (let r = 12; r >= 0; r--) {
+    const c = r * 4 + s;
+    if (known.has(c)) { h2 += `<div class="k">${lab(c)}</div>`; continue; }
+    const v = n && n[c];
+    if (v == null) { h2 += `<div style="background:var(--soft)">${lab(c)}</div>`; continue; }
+    const d = v - base; cnt++; sum += v; if (d >= .05) help++; if (d <= -.05) hurt++;
+    const t = Math.min(1, Math.abs(d) / .3), bg = mix(z, d >= 0 ? bl : rd, t), fg = t > .45 ? '#fff' : 'inherit';
+    h2 += `<div style="background:${bg};color:${fg}" data-tip="If ${lab(c)} comes: equity ${pct(v)} (${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)} pts)">${lab(c)}<small>${Math.round(v * 100)}%</small></div>`;
+  }
+  const nx = k === 3 ? 'turn' : 'river';
+  $('hNext').textContent = n && cnt ? `${help} of ${cnt} possible ${nx} cards help you a lot` : 'What the next card does';
+  el.innerHTML = (n && cnt ? `<div class="stats"><div><strong>${help}</strong>cards add 5+ points</div><div><strong>${hurt}</strong>cards cost 5+ points</div><div><strong>${pct(help / cnt, 0)}</strong>chance the ${nx} is a big helper</div></div>` : '<p class="sub">Working out every card…</p>') +
+    `<div class="ncwrap"><div class="nc">${h2}</div></div><div class="scale"><span>Hurts</span><b></b><span>Helps</span><span style="margin-left:12px">Current equity ${pct(base)}</span></div>`;
+}
+function drawDecision() {
+  const pot = +S.pot || 0, call = +S.call || 0, el = $('dec'), m = res.main;
+  if (!hole() || !m) { el.innerHTML = '<p class="sub" style="margin:0">Pick your cards to see whether a call pays.</p>'; return; }
+  const need = call > 0 ? call / (pot + call) : 0, eq = m.eq, ev = eq * (pot + call) - call, y = eq >= need;
+  el.innerHTML = `<div class="call ${y ? 'y' : 'n'}">${call <= 0 ? 'Check, it is free' : y ? 'Calling pays' : 'Fold'}</div>
+   <p style="margin:8px 0 0">You need <b>${pct(need)}</b> equity to break even. You have <b>${pct(eq)}</b>. Each call like this is worth about <b>${ev >= 0 ? '+' : '−'}${Math.abs(ev).toFixed(1)}</b> on average.</p>
+   <div class="cmp"><b style="width:${eq * 100}%"></b><i style="left:calc(${need * 100}% - 1px)"></i><span style="left:${Math.min(92, Math.max(8, need * 100))}%">price ${pct(need, 0)}</span></div>
+   <ul><li>This assumes the betting is over for this street. More bets later can make a call better (if you will win more when you hit) or worse (if you face more bets when you miss).</li><li>Against opponents who stayed in after a raise, use the "top % of hands" slider above. Random hands make most of your holdings look stronger than they really are.</li></ul>`;
+}
+function drawHeat() {
+  const opp = S.players - 1, a = PRE[opp], [seat, behind, open] = seatInfo(), h = hole(), me = h ? PK.cls(h[0], h[1]) : -1;
+  let lo = Infinity, hi = -Infinity; for (const v of a) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const steps = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+  let html = '';
+  for (let r = 12; r >= 0; r--) for (let c = 12; c >= 0; c--) {
+    const i = r * 13 + c, v = a[i], t = (v - lo) / (hi - lo), s = Math.min(6, Math.floor(t * 7));
+    const inr = behind > 0 && topPct[i] <= open;
+    html += `<button class="${inr ? 'in' : ''}${i === me ? ' me' : ''}" style="background:${steps[s]};color:${s >= 3 ? '#fff' : '#10243f'}" data-h="${i}" data-tip="${handName(i)}: ${v.toFixed(1)}% vs ${opp} random hand${opp > 1 ? 's' : ''}, top ${Math.max(1, Math.round(topPct[i]))}% of hands">${handName(i)}</button>`;
+  }
+  $('hm').innerHTML = html;
+  $('hmLo').textContent = lo.toFixed(0) + '%'; $('hmHi').textContent = hi.toFixed(0) + '%';
+  $('hHeat').textContent = `Every starting hand against ${opp} opponent${opp > 1 ? 's' : ''}`;
+  $('heatSub').textContent = `Darker blue means a higher chance to win. With ${S.players} players the fair share is ${pct(1 / S.players)}, so anything above that beats an average hand. Yellow outlines show a common opening range from the ${seat.toLowerCase()}${behind ? ` (about the top ${open}%)` : ' (none: the big blind does not open)'}.`;
+}
+function drawAll() { drawTable(); drawRead(); drawStreets(); drawNext(); drawPlayers(); drawCats(); drawDecision(); drawHeat(); }
+
+/* ---------- simulation runs, chunked so the page stays responsive ---------- */
+const pause = () => new Promise(r => setTimeout(r, 0));
+async function run() {
+  const my = ++job, h = hole();
+  res = { main: null, streets: [], players: [], next: null };
+  drawAll();
+  if (!h) { save(); return; }
+  const b = board(), opp = S.players - 1, rm = rangeMask();
+  const N = 40000;
+  await pause(); if (my !== job) return;
+  res.main = PK.sim(h, b, opp, N, rm);
+  $('iters').textContent = `Main estimate from ${N.toLocaleString()} simulated deals, accurate to about ±0.5 points.`;
+  drawRead(); drawCats(); drawDecision();
+  const pre = S.slots.slice(2), lens = [0, 3, 4, 5];
+  for (let j = 0; j < 4; j++) {
+    const k = lens[j], cs = pre.slice(0, k);
+    if (cs.some(c => c === null) || k > b.length) continue;
+    if (k === b.length && cs.length === b.length) { res.streets[j] = res.main; continue; }
+    await pause(); if (my !== job) return;
+    res.streets[j] = PK.sim(h, cs, opp, 20000, rm);
+  }
+  drawStreets();
+  for (let o = 1; o <= 9; o++) {
+    await pause(); if (my !== job) return;
+    res.players[o - 1] = o === opp ? res.main : PK.sim(h, b, o, 8000, rm);
+    drawPlayers();
+  }
+  if (b.length === 3 || b.length === 4) {
+    res.next = {};
+    const known = new Set(S.slots.filter(c => c !== null)), t0 = performance.now();
+    let k = 0;
+    for (let c = 0; c < 52; c++) {
+      if (known.has(c)) continue;
+      res.next[c] = PK.sim(h, b.concat([c]), opp, 2500, rm).eq;
+      if (++k % 4 === 0) { drawNext(); await pause(); if (my !== job) return; }
+    }
+    drawNext();
+  }
+  save();
+}
+let tmr; const go = () => { clearTimeout(tmr); tmr = setTimeout(run, 60); };
+
+/* ---------- events ---------- */
+function setCard(c) {
+  const at = S.slots.indexOf(c);
+  if (at >= 0) { S.slots[at] = null; S.act = at; }
+  else { let i = S.slots[S.act] === null ? S.act : nextEmpty(S.act); if (i < 0) return; S.slots[i] = c; const n = nextEmpty(i); S.act = n < 0 ? i : n; }
+  go();
+}
+function rnd(exclude) { let c; do c = (Math.random() * 52) | 0; while (exclude.has(c)); exclude.add(c); return c; }
+function deal() {
+  const used = new Set(S.slots.filter(c => c !== null));
+  if (!hole()) { for (const i of [0, 1]) if (S.slots[i] === null) S.slots[i] = rnd(used); }
+  else {
+    const b = S.slots.slice(2);
+    const want = b.slice(0, 3).some(c => c === null) ? [2, 3, 4] : b[3] === null ? [5] : b[4] === null ? [6] : [];
+    if (!want.length) { S.slots = [S.slots[0], S.slots[1], null, null, null, null, null]; S.act = 2; go(); return; }
+    for (const i of want) if (S.slots[i] === null) S.slots[i] = rnd(used);
+  }
+  const n = nextEmpty(0); S.act = n < 0 ? 6 : n; go();
+}
+function loadClass(i) {
+  const r = Math.floor(i / 13), c = i % 13, bd = new Set(board());
+  const pairs = [];
+  for (let s1 = 3; s1 >= 0; s1--) for (let s2 = 3; s2 >= 0; s2--) {
+    if (r === c && s1 <= s2) continue;
+    if (r > c && s1 !== s2) continue;
+    if (r < c && s1 === s2) continue;
+    const a = Math.max(r, c) * 4 + s1, b = Math.min(r, c) * 4 + s2;
+    if (!bd.has(a) && !bd.has(b)) pairs.push([a, b]);
+  }
+  const pick = pairs.find(([a, b]) => red(a) !== red(b)) || pairs[0];
+  if (!pick) return;
+  S.slots[0] = pick[0]; S.slots[1] = pick[1]; const n = nextEmpty(0); S.act = n < 0 ? 6 : n; go();
+  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.c) setCard(+t.dataset.c);
+  else if (t.dataset.s) { const i = +t.dataset.s; if (S.slots[i] !== null) { S.slots[i] = null; S.act = i; go(); } else { S.act = i; drawTable(); } }
+  else if (t.dataset.h) loadClass(+t.dataset.h);
+  else if (t.id === 'pm' || t.id === 'pp') { S.players = Math.min(10, Math.max(2, S.players + (t.id === 'pp' ? 1 : -1))); go(); }
+  else if (t.id === 'bDeal') deal();
+  else if (t.id === 'bRand') { S.slots = [null, null, null, null, null, null, null]; S.act = 2; const u = new Set(); S.slots[0] = rnd(u); S.slots[1] = rnd(u); go(); }
+  else if (t.id === 'bBoard') { for (let i = 2; i < 7; i++) S.slots[i] = null; S.act = hole() ? 2 : nextEmpty(0); go(); }
+  else if (t.id === 'bAll') { S.slots = [null, null, null, null, null, null, null]; S.act = 0; go(); }
+});
+$('seat').addEventListener('change', e => { S.seat = e.target.value; drawRead(); drawHeat(); save(); });
+$('rng').addEventListener('input', e => { S.rng = +e.target.value; $('rngT').textContent = S.rng >= 100 ? 'any two cards' : `only the top ${S.rng}% of hands`; go(); });
+for (const id of ['pot', 'call']) $(id).addEventListener('input', e => { S[id] = e.target.value; drawDecision(); save(); });
+
+/* tooltip */
+const tip = $('tip');
+document.addEventListener('pointermove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.textContent = t.dataset.tip; tip.style.opacity = 1;
+  const x = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14), y = e.clientY + 18 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 12 : e.clientY + 18;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+document.addEventListener('pointerleave', () => tip.style.opacity = 0);
+
+/* state: survives reloads and new versions */
+const KEY = 'pokerOddsSim1';
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function start(d) {
+  let st = d && d.slots ? d : null;
+  if (!st) { try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
+  if (st && Array.isArray(st.slots) && st.slots.length === 7) S = Object.assign(S, st);
+  else { S.slots = [48, 45, null, null, null, null, null]; S.act = 2; }
+  run();
+}
+start({});
+}
+</script>
+</body>
+</html>
