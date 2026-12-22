@@ -9,6 +9,8 @@ Pick your two cards, the number of players and the board. The page runs thousand
 * how your equity changes as opponents play tighter or looser
 * how your equity changes as more players join
 * how often you end up with each kind of hand by the river
+* what to do now: a live advisor that applies the playbook to the current hand, using hand type, seat, opponents, bet size and what their actions reveal
+* a strategy playbook built from 20,000 simulated hands: what to look at and what to ignore at each stage, how betting filters an opponent's range, and how bet size sets the price
 * whether a call pays, given the pot and the amount to call
 * a heatmap of all 169 starting hands, with common opening ranges by seat
 
